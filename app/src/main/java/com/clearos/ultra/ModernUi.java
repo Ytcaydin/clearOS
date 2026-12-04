@@ -260,6 +260,10 @@ public final class ModernUi {
                 case "!": // alert
                     h.moveTo(12,3);h.lineTo(22,20);h.lineTo(2,20);h.close();h.moveTo(12,9);h.lineTo(12,14);
                     p.setStyle(Paint.Style.FILL);canvas.drawCircle(12,17,1.1f,p);p.setStyle(Paint.Style.STROKE);break;
+                case "◎": // eye (open / preview)
+                    h.moveTo(2,12);h.cubicTo(5,6.5f,9,5,12,5);h.cubicTo(15,5,19,6.5f,22,12);
+                    h.cubicTo(19,17.5f,15,19,12,19);h.cubicTo(9,19,5,17.5f,2,12);h.close();
+                    canvas.drawCircle(12,12,3,p);break;
                 case "›":
                     p.setStrokeWidth(2f);h.moveTo(9,6);h.lineTo(15,12);h.lineTo(9,18);break;
                 case "‹":

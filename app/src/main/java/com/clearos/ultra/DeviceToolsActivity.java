@@ -34,7 +34,10 @@ public final class DeviceToolsActivity extends Activity {
     private int appPage=0;
     @Override public void onCreate(Bundle state) {super.onCreate(state);
         section=getIntent().getStringExtra("section");if(section==null)section="apps";
-        access=new UltraAccess(this);build();}
+        access=new UltraAccess(this);build();
+        // Opened from the home "Önbelleği temizle" shortcut: that tap is the request, so run once.
+        if(state==null&&"ultra".equals(section)&&getIntent().getBooleanExtra("run_trim",false)&&access.approved())
+            root.post(this::runAdbTrim);}
     @Override protected void onResume() {super.onResume();if(root!=null&&section.equals("ultra"))build();}
     @Override protected void onDestroy(){executor.shutdownNow();super.onDestroy();}
     private void build() {
@@ -98,6 +101,9 @@ public final class DeviceToolsActivity extends Activity {
             String report=ok?"Android önbellek daraltmayı tamamladı.\n"+duration+"\n"+freedText(before,freeBytes())
                     :clean.contains("zaman aşımı")?clean+"\n\n"+freedText(before,freeBytes()):clean;
             ActionLog.add(this,"ADB önbellek",report.replace('\n',' '));
+            if(ok){long after=freeBytes();getSharedPreferences("device",0).edit()
+                    .putLong("last_trim_when",System.currentTimeMillis())
+                    .putLong("last_trim_freed",before>=0&&after>before?after-before:0).apply();}
             alert(ok?"Tamamlandı":"İşlem sonucu",report);
         });
     }

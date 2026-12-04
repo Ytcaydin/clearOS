@@ -1,5 +1,11 @@
 # Sürüm Geçmişi
 
+## 5.3.0 — Karar vermeyi kolaylaştıran eklemeler (2026-12-04)
+- **Dosyayı aç:** Temizlik listesinde her dosyanın yanında göz ikonu; video, fotoğraf veya belgeyi telefonun kendi uygulamasında açar (silmeden önce bakmak için). Medya tarayıcısının verdiği bağlantı kullanılır, dosya kopyalanmaz.
+- **Ana sayfa:** Büyük rakamın altında "+ X GB incelemeni bekliyor" satırı; dokununca Temizlik açılır.
+- **Önbelleği temizle kısa yolu:** Hızlı işlemlerde; Ultra Mod'u açıp ADB temizliğini doğrudan başlatır. Son temizliğin tarihi ve açılan alan kartta yazar.
+- **Karantina hatırlatıcısı:** Karantinadaki en eski dosya 7 günü geçince ana sayfada kart; boyutu ve bekleme süresini gösterir.
+
 ## 5.2.1 — Sistem önbellek kartı (2026-12-04)
 - Bu telefonda desteklenmediği bilinen Android önbellek ekranı artık tekrar açılmaya çalışılmıyor; kart "ADB temizliğini çalıştır" önerir ("Yine de dene" seçeneği durur).
 

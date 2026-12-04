@@ -51,6 +51,8 @@ public final class MainActivity extends Activity {
     // computed off the UI thread and cached; home() only displays the last known value.
     private final ExecutorService stats=Executors.newSingleThreadExecutor();
     private volatile long quarantinedBytes=-1;
+    /** Timestamp of the oldest quarantined file, 0 when empty/unknown. */
+    private volatile long quarantineOldest=0;
     private final AtomicBoolean statsRunning=new AtomicBoolean(false);
 
     @Override public void onCreate(Bundle state) {super.onCreate(state); buildShell();render();}
@@ -61,12 +63,14 @@ public final class MainActivity extends Activity {
         if(!statsRunning.compareAndSet(false,true))return;
         try {
             stats.execute(()->{
-                long bytes;
-                try{bytes=new QuarantineManager(StorageRoots.available(this)).containedBytes();}
-                catch(Exception e){bytes=-1;}
-                long value=bytes;
+                long bytes=0,oldest=0;
+                try{for(TrashStore.Entry e:new QuarantineManager(StorageRoots.available(this)).list()){
+                        bytes+=e.size;if(oldest==0||e.timestamp<oldest)oldest=e.timestamp;}}
+                catch(Exception e){bytes=-1;oldest=0;}
+                long value=bytes,first=oldest;
                 runOnUiThread(()->{statsRunning.set(false);if(isDestroyed())return;
-                    boolean changed=value!=quarantinedBytes;quarantinedBytes=value;
+                    boolean changed=value!=quarantinedBytes||first!=quarantineOldest;
+                    quarantinedBytes=value;quarantineOldest=first;
                     if(changed&&tab==0)render();});
             });
         } catch(java.util.concurrent.RejectedExecutionException e){statsRunning.set(false);}
@@ -82,7 +86,7 @@ public final class MainActivity extends Activity {
         LinearLayout header=ModernUi.column(this);
         header.setPadding(ModernUi.dp(this,22),ModernUi.dp(this,20),ModernUi.dp(this,22),ModernUi.dp(this,16));
         title=ModernUi.pageTitle(this,"ClearOS");header.addView(title);
-        header.addView(ModernUi.label(this,"V5.2 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
+        header.addView(ModernUi.label(this,"V5.3 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
         root.addView(header);
         scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);
         content=ModernUi.column(this);content.setPadding(ModernUi.dp(this,18),0,ModernUi.dp(this,18),ModernUi.dp(this,24));
@@ -161,6 +165,16 @@ public final class MainActivity extends Activity {
         hero.addView(ModernUi.label(this,when==0?"Henüz tamamlanan tarama yok":
                 "Son tarama "+new java.text.SimpleDateFormat("dd.MM · HH:mm",Locale.getDefault()).format(new java.util.Date(when))+
                 " · "+found+" sonuç",10,ModernUi.MUTED),ModernUi.space(this,-1,-2,12));
+        long reviewable=candidates.isEmpty()?getSharedPreferences("last_scan",0).getLong("reviewable",0)
+                :candidates.stream().mapToLong(c->c.size).sum();
+        if(reviewable>0){
+            // The big figure counts only safe auto-suggestions; show what the scan really found.
+            TextView more=ModernUi.text(this,"+ "+ModernUi.bytes(reviewable)+" incelemeni bekliyor  ›",14,ModernUi.TEXT,false);
+            more.setPadding(0,ModernUi.dp(this,8),0,ModernUi.dp(this,8));
+            more.setOnClickListener(v->change(1));
+            more.setContentDescription(ModernUi.bytes(reviewable)+" incelemeni bekliyor. Temizlik ekranını aç.");
+            hero.addView(more,ModernUi.space(this,-1,-2,4));
+        }
         add(hero,14);
         // Storage as a dot bar.
         LinearLayout disk=ModernUi.column(this);disk.setPadding(ModernUi.dp(this,2),0,ModernUi.dp(this,2),0);
@@ -189,9 +203,31 @@ public final class MainActivity extends Activity {
         add(btn,scanning?12:22);btn.getLayoutParams().height=ModernUi.dp(this,54);
         btn.setOnClickListener(v->{if(scanning)cancel.set(true);else startScan();});
         if(!scanning)add(ModernUi.muted(this,"Dosyalar sen seçmeden silinmez; seçtiklerin önce karantinaya alınır.",12),10);
+        long waitingDays=quarantineOldest>0?(System.currentTimeMillis()-quarantineOldest)/86_400_000L:0;
+        if(quarantinedBytes>0&&waitingDays>=7){
+            LinearLayout remind=ModernUi.card(this);
+            LinearLayout rh=ModernUi.row(this);rh.addView(ModernUi.dot(this,ModernUi.ACCENT,8));
+            LinearLayout.LayoutParams rp=new LinearLayout.LayoutParams(-2,-2);rp.leftMargin=ModernUi.dp(this,8);
+            rh.addView(ModernUi.label(this,"Karantina bekliyor",10,ModernUi.MUTED),rp);remind.addView(rh);
+            remind.addView(ModernUi.text(this,ModernUi.bytes(quarantinedBytes)+" · "+waitingDays+" gündür",18,ModernUi.TEXT,true),
+                    ModernUi.space(this,-1,-2,10));
+            remind.addView(ModernUi.muted(this,"Karantinadaki dosyalar yer kaplamaya devam ediyor. Kontrol edip kalıcı silersen bu alan boşalır.",12),
+                    ModernUi.space(this,-1,-2,6));
+            android.widget.Button open=ModernUi.button(this,"Karantinayı aç",false);
+            open.setOnClickListener(v->startActivity(new Intent(this,QuarantineActivity.class)));
+            remind.addView(open,ModernUi.space(this,-1,-2,14));
+            add(remind,22);
+        }
         section("Hızlı işlemler",null,28);
+        android.content.SharedPreferences dev=getSharedPreferences("device",0);
+        long trimWhen=dev.getLong("last_trim_when",0),trimFreed=dev.getLong("last_trim_freed",0);
+        String trimDetail=trimWhen==0?"Tüm uygulamaların önbelleği · Shizuku gerekir"
+                :"Son: "+new java.text.SimpleDateFormat("dd.MM",Locale.getDefault()).format(new java.util.Date(trimWhen))
+                +(trimFreed>0?" · "+ModernUi.bytes(trimFreed)+" açıldı":" · ölçülebilir alan yok");
+        add(ModernUi.actionCard(this,"⚡","Önbelleği temizle",trimDetail,
+                ()->startActivity(new Intent(this,DeviceToolsActivity.class).putExtra("section","ultra").putExtra("run_trim",true))),6);
         add(ModernUi.actionCard(this,"♻","Karantina", "Geri yükle veya kalıcı sil",
-                ()->startActivity(new Intent(this,QuarantineActivity.class))),6);
+                ()->startActivity(new Intent(this,QuarantineActivity.class))),0);
         add(ModernUi.actionCard(this,"▤","Depolama analizi", "Klasör haritası ve geçmiş",()->change(3)),0);
         add(ModernUi.actionCard(this,"▣","Medya", "Benzer fotoğraf, video ve mesajlaşma",()->change(2)),0);
         if(!candidates.isEmpty())add(ModernUi.actionCard(this,"✓",""+candidates.size()+" tarama sonucu",
@@ -228,6 +264,7 @@ public final class MainActivity extends Activity {
                     candidates=result.candidates;picked.clear();
                     getSharedPreferences("last_scan",0).edit().putInt("found",candidates.size())
                             .putLong("suggested",result.suggestedBytes).putLong("visited",result.visitedFiles)
+                            .putLong("reviewable",candidates.stream().mapToLong(c->c.size).sum())
                             .putLong("when",System.currentTimeMillis()).apply();
                     saveFolderMap(result.folderBytes);
                     mapPage=12;
@@ -316,6 +353,14 @@ public final class MainActivity extends Activity {
             TextView path=ModernUi.muted(this,c.file.getParent(),10);path.setSingleLine(true);path.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
             txt.addView(path,ModernUi.space(this,-1,-2,4));
             boolean movable=c.type!=SafeScanner.Type.EMPTY;
+            if(movable){
+                ModernUi.LineIcon eye=new ModernUi.LineIcon(this,"◎",ModernUi.TEXT);
+                eye.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+                eye.setContentDescription(c.file.getName()+" dosyasını aç");
+                eye.setClickable(true);eye.setFocusable(true);
+                eye.setOnClickListener(v->openFile(c.file));
+                item.addView(eye,new LinearLayout.LayoutParams(ModernUi.dp(this,44),ModernUi.dp(this,44)));
+            }
             if(!movable){box.setEnabled(false);box.setAlpha(.35f);}
             Runnable toggle=()->{
                 if(!movable){dialog("Boş klasör", "Bu sürüm boş klasörleri bilgi amaçlı gösterir; karantinaya klasör taşımak desteklenmiyor.");return;}
@@ -329,6 +374,24 @@ public final class MainActivity extends Activity {
             add(more,10);more.setOnClickListener(v->{pageSize+=70;render();});
         }
     }
+    /**
+     * Open a file in the phone's own viewer before deciding. Android's media scanner hands back a
+     * content:// link for the path (no FileProvider needed, nothing is copied or exposed).
+     */
+    private void openFile(java.io.File file) {
+        String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(Uri.fromFile(file).toString());
+        String mime=ext==null?null:android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase(Locale.ROOT));
+        android.media.MediaScannerConnection.scanFile(this,new String[]{file.getAbsolutePath()},
+                mime==null?null:new String[]{mime},(path,uri)->runOnUiThread(()->{
+                    if(isDestroyed())return;
+                    if(uri==null){dialog("Açılamadı","Android bu dosya için bir görüntüleyici bağlantısı vermedi.");return;}
+                    Intent view=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime==null?"*/*":mime)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try{startActivity(Intent.createChooser(view,file.getName()));}
+                    catch(Exception e){dialog("Açılamadı","Bu dosya türünü açabilecek bir uygulama bulunamadı.");}
+                }));
+    }
+
     /** Select every movable candidate of the given type (null = all), across all pages. */
     private void selectAll(SafeScanner.Type type) {
         for(SafeScanner.Candidate c:candidates)
