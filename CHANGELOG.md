@@ -1,5 +1,8 @@
 # Sürüm Geçmişi
 
+## 5.2.1 — Sistem önbellek kartı (2026-12-04)
+- Bu telefonda desteklenmediği bilinen Android önbellek ekranı artık tekrar açılmaya çalışılmıyor; kart "ADB temizliğini çalıştır" önerir ("Yine de dene" seçeneği durur).
+
 ## 5.2.0 — Tümünü seç ve kalıcı sil (2026-12-04)
 - **Tümünü seç:** Temizlik ekranında açık filtredeki tüm dosyaları (sayfalananlar dahil) tek dokunuşla seçer; kopya gruplarında korunacak asıl dosya hiçbir zaman seçilmez.
 - **Kalıcı sil:** Seçim kartında karantinanın yanında. Dosyalar önce doğrulanıp karantinaya alınır, ardından tek seferde silinir; ilerleme gösterilir, sonunda açılan alan yazılır. Silinemeyen dosya yerinde ya da karantinada kalır.

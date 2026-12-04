@@ -58,6 +58,13 @@ public final class DeviceToolsActivity extends Activity {
         new AlertDialog.Builder(this).setTitle(title).setMessage(msg).setPositiveButton("Tamam",null).show();}
 
     private static final int REQ_SYSTEM_CACHE=611;
+    private void openSystemCacheScreen(){
+        systemCacheFreeBefore=freeBytes();systemCacheOpenedAt=android.os.SystemClock.elapsedRealtime();
+        try{startActivityForResult(new Intent(StorageManager.ACTION_CLEAR_APP_CACHE),REQ_SYSTEM_CACHE);}
+        catch(Exception e){systemCacheFreeBefore=-1;
+            ActionLog.add(this,"Sistem önbellek ekranı","Açılamadı: "+e.getClass().getSimpleName());
+            alert("Desteklenmiyor","Telefon bu ekranı sunmuyor.");}
+    }
     private long systemCacheFreeBefore=-1, systemCacheOpenedAt=0;
 
     /** Free bytes on the internal data volume (where app caches live). */
@@ -205,11 +212,17 @@ public final class DeviceToolsActivity extends Activity {
         LinearLayout systemCard=ModernUi.actionCard(this,"◉","Android sistem ekranı",
                 systemScreenMissing?"Bu telefonda desteklenmiyor · ADB temizliğini kullan":"Harici önbellek · senin onayınla",()->{
             if(!Environment.isExternalStorageManager()) {alert("İzin gerekli","Önce Tüm dosyalara erişim izni ver.");return;}
-            systemCacheFreeBefore=freeBytes();systemCacheOpenedAt=android.os.SystemClock.elapsedRealtime();
-            try{startActivityForResult(new Intent(StorageManager.ACTION_CLEAR_APP_CACHE),REQ_SYSTEM_CACHE);}
-            catch(Exception e){systemCacheFreeBefore=-1;
-                ActionLog.add(this,"Sistem önbellek ekranı","Açılamadı: "+e.getClass().getSimpleName());
-                alert("Desteklenmiyor","Telefon bu ekranı sunmuyor.");}
+            if(systemScreenMissing) {
+                // Known to close instantly on this phone: offer the working path instead of retrying.
+                AlertDialog.Builder b=new AlertDialog.Builder(this).setTitle("Bu telefonda desteklenmiyor")
+                        .setMessage("Android bu temizlik ekranını bu telefonda açmıyor. ADB önbellek temizliği aynı işi daha kapsamlı yapar.")
+                        .setNeutralButton("Yine de dene",(d,w)->openSystemCacheScreen())
+                        .setNegativeButton("Kapat",null);
+                if(access.approved())b.setPositiveButton("ADB temizliğini çalıştır",(d,w)->runAdbTrim());
+                b.show();
+                return;
+            }
+            openSystemCacheScreen();
         });
         if(systemScreenMissing)systemCard.setAlpha(.45f);
         add(systemCard,0);
