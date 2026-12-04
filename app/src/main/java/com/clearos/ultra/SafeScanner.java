@@ -377,7 +377,7 @@ public final class SafeScanner {
         return 4;
     }
 
-    private static boolean forbidden(String path) {
+    static boolean forbidden(String path) {
         String p = path.replace('\\','/').toLowerCase(Locale.ROOT);
         return p.contains("/android/data/") || p.endsWith("/android/data")
                 || p.contains("/android/obb/") || p.endsWith("/android/obb")

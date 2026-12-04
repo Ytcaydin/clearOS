@@ -10,8 +10,8 @@ android {
         applicationId 'com.clearos.ultra'
         minSdk 30
         targetSdk 36
-        versionCode 62
-        versionName '5.3.0'
+        versionCode 63
+        versionName '5.4.0'
     }
     // Stable signing so a new APK installs as an UPDATE (no uninstall, data kept).
     // CI decodes the CLEAROS_DEBUG_KEYSTORE GitHub secret and exports its path. Without it

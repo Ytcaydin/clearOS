@@ -1,5 +1,11 @@
 # Sürüm Geçmişi
 
+## 5.4.0
+- Fotoğraf dedektifi: "Tümünü seç" ve "Kalıcı sil" eklendi; silme sonunda açılan yer raporlanır.
+- Her benzer grubun başında korunacak fotoğraf küçük resmiyle gösterilir; korunan fotoğraf hiçbir zaman seçilemez.
+- Küçük resme dokununca fotoğraf telefonun görüntüleyicisinde açılır; satıra dokunmak seçimi değiştirir.
+- Boş klasörler tek satırda toplandı: "Boş klasörleri sil" her klasörü silmeden hemen önce yeniden kontrol eder (hâlâ boş, sembolik bağ değil, depolama kökünün içinde); içi dolmuşsa atlanır.
+
 ## 5.3.0 — Karar vermeyi kolaylaştıran eklemeler (2026-12-04)
 - **Dosyayı aç:** Temizlik listesinde her dosyanın yanında göz ikonu; video, fotoğraf veya belgeyi telefonun kendi uygulamasında açar (silmeden önce bakmak için). Medya tarayıcısının verdiği bağlantı kullanılır, dosya kopyalanmaz.
 - **Ana sayfa:** Büyük rakamın altında "+ X GB incelemeni bekliyor" satırı; dokununca Temizlik açılır.

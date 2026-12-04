@@ -379,6 +379,82 @@ public final class ModernUi {
         }
     }
 
+    /**
+     * Open a file in the phone's own viewer. Android's media scanner hands back a content:// link
+     * for the path (no FileProvider needed, nothing copied or exposed).
+     */
+    public static void openFile(Activity a,java.io.File file) {
+        String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(android.net.Uri.fromFile(file).toString());
+        String mime=ext==null||ext.isEmpty()?null:android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase(Locale.ROOT));
+        android.media.MediaScannerConnection.scanFile(a,new String[]{file.getAbsolutePath()},
+                mime==null?null:new String[]{mime},(path,uri)->a.runOnUiThread(()->{
+                    if(a.isDestroyed())return;
+                    if(uri==null){note(a,"Açılamadı","Android bu dosya için bir görüntüleyici bağlantısı vermedi.");return;}
+                    android.content.Intent view=new android.content.Intent(android.content.Intent.ACTION_VIEW)
+                            .setDataAndType(uri,mime==null?"*/*":mime).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    try{a.startActivity(android.content.Intent.createChooser(view,file.getName()));}
+                    catch(Exception e){note(a,"Açılamadı","Bu dosya türünü açabilecek bir uygulama bulunamadı.");}
+                }));
+    }
+    private static void note(Activity a,String title,String text){
+        new android.app.AlertDialog.Builder(a).setTitle(title).setMessage(text).setPositiveButton("Tamam",null).show();
+    }
+
+    /** Outcome of a batch quarantine / permanent delete. */
+    public static final class BatchOutcome {
+        public final java.util.Set<String> moved=new java.util.HashSet<>();
+        public final List<String> failures=new java.util.ArrayList<>();
+        public int deleted; public long freed;
+    }
+    /**
+     * Worker-thread batch: every file is re-verified and moved into quarantine; when permanent the
+     * quarantined copies are then deleted in one batch (same safety checks as the quarantine screen).
+     * progress(text) is called on the UI thread.
+     */
+    public static BatchOutcome moveOrDelete(Activity a,List<SafeScanner.Candidate> items,boolean permanent,
+                                            java.util.function.Consumer<String> progress) {
+        BatchOutcome out=new BatchOutcome();
+        QuarantineManager manager=new QuarantineManager(StorageRoots.available(a));
+        List<TrashStore.Entry> entries=new java.util.ArrayList<>();
+        int total=items.size(),step=0;
+        for(SafeScanner.Candidate c:items){
+            try{entries.add(manager.move(c));out.moved.add(c.key());}
+            catch(Exception ex){if(out.failures.size()<40)out.failures.add(c.file.getName()+": "+ex.getMessage());}
+            int n=++step;
+            if(n==total||n%10==0)a.runOnUiThread(()->progress.accept((permanent?"Doğrulanıyor ":"Taşınıyor ")+n+" / "+total));
+        }
+        if(permanent&&!entries.isEmpty()){
+            int count=entries.size();
+            for(TrashStore.PurgeResult r:manager.purgeBatch(entries,(done,all)->{
+                if(done==all||done%10==0)a.runOnUiThread(()->progress.accept("Siliniyor "+done+" / "+count));})){
+                if(r.deleted){out.deleted++;out.freed+=r.entry.size;}
+                else if(out.failures.size()<40)out.failures.add(r.entry.original.getName()+": "+r.reason+" (karantinada kaldı)");
+            }
+        }
+        return out;
+    }
+    /** Summary text for a finished batch. */
+    public static String outcomeText(BatchOutcome o,int requested,boolean permanent) {
+        int failed=requested-o.moved.size();
+        String head;
+        if(permanent){int kept=o.moved.size()-o.deleted;
+            head=o.deleted+" dosya silindi · "+bytes(o.freed)+" yer açıldı"
+                    +(failed>0?"\n"+failed+" dosya silinemedi (yerinde duruyor)":"")
+                    +(kept>0?"\n"+kept+" dosya karantinada kaldı":"");
+        } else head=o.moved.size()+" taşındı · "+failed+" taşınamadı";
+        return head+(o.failures.isEmpty()?"":"\n\n"+String.join("\n",o.failures));
+    }
+    /** Red-outlined "Kalıcı sil" style button. */
+    public static Button dangerButton(Activity c,String name) {
+        Button b=button(c,name,false);b.setTextColor(ACCENT_TEXT);
+        GradientDrawable bg=shape(c,0x00000000,28);bg.setStroke(dp(c,1),ACCENT);b.setBackground(bg);return b;
+    }
+    /** Small non-cancelable progress dialog whose text the caller updates. */
+    public static android.app.AlertDialog progressDialog(Activity c,String title,TextView[] text) {
+        TextView t=muted(c,"Hazırlanıyor…",14);int pad=dp(c,22);t.setPadding(pad,pad/2,pad,pad/2);text[0]=t;
+        return new android.app.AlertDialog.Builder(c).setTitle(title).setView(t).setCancelable(false).show();
+    }
+
     /** Small filled status dot (red by default). */
     public static View dot(Activity c,int color,int sizeDp) {
         View v=new View(c);GradientDrawable g=shape(c,color,sizeDp);v.setBackground(g);

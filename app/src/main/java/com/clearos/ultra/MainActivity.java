@@ -86,7 +86,7 @@ public final class MainActivity extends Activity {
         LinearLayout header=ModernUi.column(this);
         header.setPadding(ModernUi.dp(this,22),ModernUi.dp(this,20),ModernUi.dp(this,22),ModernUi.dp(this,16));
         title=ModernUi.pageTitle(this,"ClearOS");header.addView(title);
-        header.addView(ModernUi.label(this,"V5.3 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
+        header.addView(ModernUi.label(this,"V5.4 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
         root.addView(header);
         scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);
         content=ModernUi.column(this);content.setPadding(ModernUi.dp(this,18),0,ModernUi.dp(this,18),ModernUi.dp(this,24));
@@ -337,9 +337,24 @@ public final class MainActivity extends Activity {
         selection.addView(buttons,ModernUi.space(this,-1,-2,12));
         quarantine.setOnClickListener(v->confirmMove(false));delete.setOnClickListener(v->confirmMove(true));
         add(selection,12);
+        // Empty folders are 0 B and cannot be quarantined: one summary row instead of hundreds of rows.
+        List<SafeScanner.Candidate> emptyDirs=new ArrayList<>();
+        for(SafeScanner.Candidate c:candidates)if(c.type==SafeScanner.Type.EMPTY)emptyDirs.add(c);
+        if(!emptyDirs.isEmpty()&&(filter==null||filter==SafeScanner.Type.EMPTY)){
+            LinearLayout empties=ModernUi.card(this);
+            empties.addView(ModernUi.text(this,emptyDirs.size()+" boş klasör",16,ModernUi.TEXT,true));
+            empties.addView(ModernUi.muted(this,"İçinde hiç dosya yok, yer kaplamıyorlar; listeyi kalabalıklaştırıyorlar. "
+                    +"Silme anında her klasör yeniden kontrol edilir, içi doluysa dokunulmaz.",12),ModernUi.space(this,-1,-2,6));
+            android.widget.Button wipe=ModernUi.button(this,"Boş klasörleri sil",false);
+            wipe.setEnabled(!scanning);wipe.setAlpha(scanning?.45f:1);
+            wipe.setOnClickListener(v->deleteEmptyFolders(emptyDirs));
+            empties.addView(wipe,ModernUi.space(this,-1,-2,12));
+            add(empties,12);
+        }
         int shown=0;
         for(SafeScanner.Candidate c:candidates) {
             if(filter!=null&&c.type!=filter)continue;
+            if(filter==null&&c.type==SafeScanner.Type.EMPTY)continue;
             if(shown++>=pageSize)break;
             LinearLayout item=ModernUi.row(this);item.setPadding(ModernUi.dp(this,11),ModernUi.dp(this,12),ModernUi.dp(this,11),ModernUi.dp(this,12));
             item.setBackground(ModernUi.outlined(this,ModernUi.PANEL,15));
@@ -368,7 +383,7 @@ public final class MainActivity extends Activity {
             };
             box.setOnClickListener(v->toggle.run());item.setOnClickListener(v->toggle.run());add(item,7);
         }
-        long totalShown=candidates.stream().filter(c->filter==null||c.type==filter).count();
+        long totalShown=candidates.stream().filter(c->filter==null?c.type!=SafeScanner.Type.EMPTY:c.type==filter).count();
         if(totalShown>pageSize) {
             android.widget.Button more=ModernUi.button(this,"Daha fazla göster ("+(totalShown-pageSize)+")",false);
             add(more,10);more.setOnClickListener(v->{pageSize+=70;render();});
@@ -378,18 +393,34 @@ public final class MainActivity extends Activity {
      * Open a file in the phone's own viewer before deciding. Android's media scanner hands back a
      * content:// link for the path (no FileProvider needed, nothing is copied or exposed).
      */
-    private void openFile(java.io.File file) {
-        String ext=android.webkit.MimeTypeMap.getFileExtensionFromUrl(Uri.fromFile(file).toString());
-        String mime=ext==null?null:android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase(Locale.ROOT));
-        android.media.MediaScannerConnection.scanFile(this,new String[]{file.getAbsolutePath()},
-                mime==null?null:new String[]{mime},(path,uri)->runOnUiThread(()->{
-                    if(isDestroyed())return;
-                    if(uri==null){dialog("Açılamadı","Android bu dosya için bir görüntüleyici bağlantısı vermedi.");return;}
-                    Intent view=new Intent(Intent.ACTION_VIEW).setDataAndType(uri,mime==null?"*/*":mime)
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                    try{startActivity(Intent.createChooser(view,file.getName()));}
-                    catch(Exception e){dialog("Açılamadı","Bu dosya türünü açabilecek bir uygulama bulunamadı.");}
-                }));
+    private void openFile(java.io.File file) {ModernUi.openFile(this,file);}
+    /** Remove folders that are still empty right now. Never recursive, never outside a storage root. */
+    private void deleteEmptyFolders(List<SafeScanner.Candidate> dirs) {
+        new AlertDialog.Builder(this).setTitle("Boş klasörleri sil")
+                .setMessage(dirs.size()+" boş klasör silinecek. Her biri silmeden hemen önce yeniden kontrol edilir; içine dosya girmişse atlanır.")
+                .setNegativeButton("Vazgeç",null).setPositiveButton("Sil",(d,w)->{
+                    if(scanning)return;scanning=true;render();
+                    io.execute(()->{
+                        int removed=0,skipped=0;Set<String> gone=new HashSet<>();
+                        for(SafeScanner.Candidate c:dirs){
+                            try{
+                                java.io.File f=c.file;
+                                String path=f.getCanonicalPath(),root=c.root.getCanonicalPath();
+                                String[] kids=f.list();
+                                boolean safe=f.isDirectory()&&!java.nio.file.Files.isSymbolicLink(f.toPath())
+                                        &&path.startsWith(root+java.io.File.separator)&&!SafeScanner.forbidden(path)
+                                        &&kids!=null&&kids.length==0;
+                                if(safe&&f.delete()){removed++;gone.add(c.key());}else skipped++;
+                            }catch(Exception e){skipped++;}
+                        }
+                        int ok=removed,skip=skipped;
+                        runOnUiThread(()->{
+                            scanning=false;candidates.removeIf(c->gone.contains(c.key()));render();
+                            ActionLog.add(this,"Boş klasör",ok+" silindi · "+skip+" atlandı");
+                            dialog("Boş klasörler",ok+" klasör silindi"+(skip>0?" · "+skip+" atlandı (artık boş değil ya da erişilemedi)":""));
+                        });
+                    });
+                }).show();
     }
 
     /** Select every movable candidate of the given type (null = all), across all pages. */

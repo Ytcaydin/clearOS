@@ -140,21 +140,37 @@ public final class MediaReviewActivity extends Activity {
                 (photoResults.limited?" · "+photoLimit+" sınırı doldu":""));
         selectedSummary=ModernUi.text(this,photoSelected.size()+" fotoğraf seçili",13,ModernUi.AMBER,true);
         add(selectedSummary,17);
-        LinearLayout actions=ModernUi.row(this);
+        LinearLayout pick=ModernUi.row(this);
+        Button all=ModernUi.button(this,"Tümünü seç",false);
+        pick.addView(all,new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1));
         Button clear=ModernUi.button(this,"Seçimi temizle",false);
-        actions.addView(clear,new LinearLayout.LayoutParams(0,ModernUi.dp(this,45),1));
-        Button move=ModernUi.button(this,"Karantinaya taşı",true);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,ModernUi.dp(this,45),1);
-        p.leftMargin=ModernUi.dp(this,8);actions.addView(move,p);
-        add(actions,10);
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);
+        p.leftMargin=ModernUi.dp(this,8);pick.addView(clear,p);
+        add(pick,10);
+        LinearLayout actions=ModernUi.row(this);
+        Button move=ModernUi.button(this,"Karantina",true);
+        actions.addView(move,new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1));
+        Button delete=ModernUi.dangerButton(this,"Kalıcı sil");
+        LinearLayout.LayoutParams p2=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);
+        p2.leftMargin=ModernUi.dp(this,8);actions.addView(delete,p2);
+        add(actions,8);
+        info("Her benzer grubun en net/en yüksek çözünürlüklü fotoğrafı listede yoktur; o hep korunur.");
+        all.setOnClickListener(v->{selectAllPhotos();drawPhotoResults();});
         clear.setOnClickListener(v->{photoSelected.clear();drawPhotoResults();});
-        move.setOnClickListener(v->moveSelectedPhotos());
+        move.setOnClickListener(v->moveSelectedPhotos(false));
+        delete.setOnClickListener(v->moveSelectedPhotos(true));
         if(photoPage*50>=photoResults.candidates.size())photoPage=Math.max(0,(photoResults.candidates.size()-1)/50);
         int start=photoPage*50;
         int end=Math.min(start+50,photoResults.candidates.size());
         info(photoResults.candidates.isEmpty()?"İncelenmesi gereken aday bulunmadı.":
                 (start+1)+"–"+end+" / "+photoResults.candidates.size()+" sonuç · Sayfa "+(photoPage+1));
-        for(int i=start;i<end;i++)renderPhoto(photoResults.candidates.get(i));
+        File lastKeep=null;
+        for(int i=start;i<end;i++){
+            SafeScanner.Candidate c=photoResults.candidates.get(i);
+            if(c.duplicateKeep!=null&&!c.duplicateKeep.equals(lastKeep))renderKeep(c.duplicateKeep,i==start?14:22);
+            lastKeep=c.duplicateKeep;
+            renderPhoto(c);
+        }
         if(photoResults.candidates.size()>50){
             LinearLayout pages=ModernUi.row(this);
             Button previous=ModernUi.button(this,"Önceki 50",false);
@@ -168,35 +184,76 @@ public final class MediaReviewActivity extends Activity {
             add(pages,12);
         }
     }
-    private void moveSelectedPhotos(){
+    /** Every listed photo; a group's kept photo is never listed, and never selected if it is listed elsewhere. */
+    private void selectAllPhotos(){
+        if(photoResults==null)return;
+        for(SafeScanner.Candidate c:photoResults.candidates)photoSelected.add(c.key());
+        for(SafeScanner.Candidate c:photoResults.candidates)
+            if(c.duplicateKeep!=null)photoSelected.remove(c.duplicateKeep.getAbsolutePath());
+    }
+    private void moveSelectedPhotos(boolean permanent){
         if(photoResults==null||photoSelected.isEmpty()){
             message("Seçim gerekli","Önce inceleyip bir fotoğraf seç.");return;
         }
+        for(SafeScanner.Candidate c:photoResults.candidates)
+            if(c.duplicateKeep!=null&&photoSelected.contains(c.key())&&photoSelected.contains(c.duplicateKeep.getAbsolutePath())){
+                message("Koruma","Bir grubun korunacak fotoğrafı da seçili. Her gruptan en az bir fotoğraf kalmalı.");return;
+            }
         ArrayList<SafeScanner.Candidate> targets=new ArrayList<>();Set<String> seen=new HashSet<>();long bytes=0;
         for(SafeScanner.Candidate c:photoResults.candidates){
             if(photoSelected.contains(c.key())&&seen.add(c.key())){targets.add(c);bytes+=c.size;}
         }
         final long amount=bytes;
+        if(permanent){
+            new AlertDialog.Builder(this).setTitle("Fotoğrafları kalıcı sil")
+                    .setMessage(targets.size()+" fotoğraf · "+ModernUi.bytes(amount)+"\n\nBenzerlik tahmini hatalı olabilir. "
+                            +"Her grubun korunan fotoğrafı silinmez. Silinen fotoğraflar geri alınamaz.")
+                    .setNegativeButton("Vazgeç",null).setPositiveButton("Sil",(d,w)->runPhotoBatch(targets,true)).show();
+            return;
+        }
         new AlertDialog.Builder(this).setTitle("Fotoğrafları karantinaya taşı")
                 .setMessage(targets.size()+" fotoğraf · "+ModernUi.bytes(amount)+".\n\nBenzerlik/bulanıklık tahmini hatalı olabilir. Önemli fotoğrafları kontrol ettiğinden emin ol. Karantina alan boşaltmaz.")
-                .setNegativeButton("Vazgeç",null).setPositiveButton("Taşı",(d,w)->{
-                    io.execute(()->{
-                        QuarantineManager trash=new QuarantineManager(StorageRoots.available(this));
-                        int ok=0;StringBuilder problems=new StringBuilder();Set<String> moved=new HashSet<>();
-                        for(SafeScanner.Candidate c:targets){
-                            try{trash.move(c);ok++;moved.add(c.key());}
-                            catch(Exception ex){if(problems.length()<1000)problems.append(c.file.getName()).append(": ").append(ex.getMessage()).append('\n');}
-                        }
-                        final int success=ok;final String errors=problems.toString();
-                        ActionLog.add(this,"Medya karantina",success+" taşındı, "+(targets.size()-success)+" başarısız");
-                        runOnUiThread(()->{
-                            if(isDestroyed())return;
-                            photoSelected.clear();photoResults.candidates.removeIf(c->moved.contains(c.key()));
-                            drawPhotoResults();message("Karantina sonucu",success+" taşındı · "+
-                                    (targets.size()-success)+" hata.\n"+errors);
-                        });
-                    });
-                }).show();
+                .setNegativeButton("Vazgeç",null).setPositiveButton("Taşı",(d,w)->runPhotoBatch(targets,false)).show();
+    }
+    private void runPhotoBatch(List<SafeScanner.Candidate> targets,boolean permanent){
+        TextView[] status=new TextView[1];
+        AlertDialog progress=ModernUi.progressDialog(this,permanent?"Siliniyor":"Karantinaya taşınıyor",status);
+        io.execute(()->{
+            ModernUi.BatchOutcome o=ModernUi.moveOrDelete(this,targets,permanent,t->status[0].setText(t));
+            ActionLog.add(this,permanent?"Fotoğraf silme":"Medya karantina",
+                    permanent?o.deleted+" silindi · "+ModernUi.bytes(o.freed):o.moved.size()+" taşındı");
+            runOnUiThread(()->{
+                if(progress.isShowing())try{progress.dismiss();}catch(RuntimeException ignored){}
+                if(isDestroyed())return;
+                photoSelected.removeAll(o.moved);photoResults.candidates.removeIf(c->o.moved.contains(c.key()));
+                drawPhotoResults();
+                message(permanent?"Silme tamamlandı":"Karantina sonucu",ModernUi.outcomeText(o,targets.size(),permanent));
+            });
+        });
+    }
+    private Bitmap thumb(File f,int max){
+        try {BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+            BitmapFactory.decodeFile(f.getAbsolutePath(),o);o.inJustDecodeBounds=false;
+            o.inPreferredConfig=Bitmap.Config.RGB_565;
+            o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>max)o.inSampleSize*=2;
+            return BitmapFactory.decodeFile(f.getAbsolutePath(),o);
+        }catch(Exception|OutOfMemoryError e){return null;}
+    }
+    /** Group header: the photo that stays. */
+    private void renderKeep(File keep,int top){
+        LinearLayout row=ModernUi.row(this);row.setPadding(ModernUi.dp(this,2),0,0,ModernUi.dp(this,2));
+        ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);img.setImageBitmap(thumb(keep,120));
+        img.setContentDescription("Korunacak fotoğraf: "+keep.getName()+". Açmak için dokun.");
+        img.setOnClickListener(v->ModernUi.openFile(this,keep));
+        row.addView(img,new LinearLayout.LayoutParams(ModernUi.dp(this,40),ModernUi.dp(this,40)));
+        LinearLayout t=ModernUi.column(this);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);
+        tp.leftMargin=ModernUi.dp(this,12);row.addView(t,tp);
+        LinearLayout tag=ModernUi.row(this);tag.addView(ModernUi.dot(this,ModernUi.TEXT,6));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.leftMargin=ModernUi.dp(this,6);
+        tag.addView(ModernUi.label(this,"Korunacak",10,ModernUi.TEXT),lp);t.addView(tag);
+        TextView n=ModernUi.muted(this,keep.getName(),12);n.setSingleLine(true);
+        n.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);t.addView(n,ModernUi.space(this,-1,-2,4));
+        add(row,top);
     }
     private void renderPhoto(SafeScanner.Candidate c){
         LinearLayout row=ModernUi.row(this);row.setBackground(ModernUi.outlined(this,ModernUi.PANEL,16));
@@ -219,7 +276,10 @@ public final class MediaReviewActivity extends Activity {
         row.addView(check,new LinearLayout.LayoutParams(ModernUi.dp(this,43),ModernUi.dp(this,45)));
         check.setOnClickListener(v->{if(!photoSelected.add(c.key()))photoSelected.remove(c.key());
             selectedSummary.setText(photoSelected.size()+" fotoğraf seçili");});
-        row.setOnClickListener(v->message(c.file.getName(),c.reason+"\n\n"+c.file.getAbsolutePath()));add(row,8);
+        // Thumbnail opens the photo full screen; the rest of the row toggles selection.
+        preview.setContentDescription(c.file.getName()+" fotoğrafını aç");
+        preview.setOnClickListener(v->ModernUi.openFile(this,c.file));
+        row.setOnClickListener(v->check.performClick());add(row,8);
     }
     private void messenger(){
         add(ModernUi.section(this,"Mesajlaşma analizi","WhatsApp / Telegram erişilebilir medya klasörleri"),4);
