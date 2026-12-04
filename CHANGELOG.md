@@ -1,5 +1,11 @@
 # Sürüm Geçmişi
 
+## 5.2.0 — Tümünü seç ve kalıcı sil (2026-12-04)
+- **Tümünü seç:** Temizlik ekranında açık filtredeki tüm dosyaları (sayfalananlar dahil) tek dokunuşla seçer; kopya gruplarında korunacak asıl dosya hiçbir zaman seçilmez.
+- **Kalıcı sil:** Seçim kartında karantinanın yanında. Dosyalar önce doğrulanıp karantinaya alınır, ardından tek seferde silinir; ilerleme gösterilir, sonunda açılan alan yazılır. Silinemeyen dosya yerinde ya da karantinada kalır.
+- **Onay:** Seçimde kamera, mesajlaşma veya ekran görüntüsü gibi önemli olabilecek dosya varsa sayısı ayrıca belirtilir ve buton "Yine de sil" olur.
+- "Güvenli önerileri seç" ayrı satırda: "Yalnızca güvenli önerileri seç".
+
 ## 5.1.4 — Sistem önbellek ekranı algılama (2026-11-06)
 - Android'in önbellek ekranı 1,5 sn içinde kendiliğinden kapanırsa (ör. Nothing OS) bu hatırlanır; kart "Bu telefonda desteklenmiyor · ADB temizliğini kullan" der ve soluk görünür. Başarılı bir kullanımda işaret kalkar.
 

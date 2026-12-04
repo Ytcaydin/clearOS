@@ -82,7 +82,7 @@ public final class MainActivity extends Activity {
         LinearLayout header=ModernUi.column(this);
         header.setPadding(ModernUi.dp(this,22),ModernUi.dp(this,20),ModernUi.dp(this,22),ModernUi.dp(this,16));
         title=ModernUi.pageTitle(this,"ClearOS");header.addView(title);
-        header.addView(ModernUi.label(this,"V5.1 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
+        header.addView(ModernUi.label(this,"V5.2 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
         root.addView(header);
         scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);
         content=ModernUi.column(this);content.setPadding(ModernUi.dp(this,18),0,ModernUi.dp(this,18),ModernUi.dp(this,24));
@@ -272,20 +272,33 @@ public final class MainActivity extends Activity {
         }
         add(chips,17);
         LinearLayout mini=ModernUi.row(this);
-        android.widget.Button suggest=ModernUi.button(this,"Güvenli önerileri seç",false);
-        mini.addView(suggest,new LinearLayout.LayoutParams(0,ModernUi.dp(this,42),1));
+        android.widget.Button all=ModernUi.button(this,filter==null?"Tümünü seç":"Bu filtreyi seç",false);
+        mini.addView(all,new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1));
         android.widget.Button clear=ModernUi.button(this,"Seçimi kaldır",false);
-        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,ModernUi.dp(this,42),1);cp.leftMargin=ModernUi.dp(this,7);mini.addView(clear,cp);
-        suggest.setOnClickListener(v->{for(SafeScanner.Candidate c:candidates)if(c.suggested)picked.add(c.key());render();});
+        LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);cp.leftMargin=ModernUi.dp(this,8);mini.addView(clear,cp);
+        all.setOnClickListener(v->{selectAll(filter);render();});
         clear.setOnClickListener(v->{picked.clear();render();});add(mini,12);
+        android.widget.Button suggest=ModernUi.button(this,"Yalnızca güvenli önerileri seç",false);
+        suggest.setOnClickListener(v->{for(SafeScanner.Candidate c:candidates)if(c.suggested)picked.add(c.key());render();});
+        add(suggest,8);
         long selectedSize=0;int count=0;
         for(SafeScanner.Candidate c:candidates)if(picked.contains(c.key())){selectedSize+=c.size;count++;}
         LinearLayout selection=ModernUi.card(this);
         selection.addView(ModernUi.text(this,count+" seçili  ·  "+ModernUi.bytes(selectedSize),17,ModernUi.AMBER,true));
-        selection.addView(ModernUi.muted(this,"Karantinaya taşımak alan boşaltmaz. Kalıcı silme ayrı onay ister.",11),ModernUi.space(this,-1,-2,7));
-        android.widget.Button quarantine=ModernUi.button(this,"Seçilenleri karantinaya taşı",true);
-        quarantine.setEnabled(count>0&&!scanning);quarantine.setAlpha(count>0&&!scanning?1:.45f);
-        selection.addView(quarantine,ModernUi.space(this,-1,47,12));quarantine.setOnClickListener(v->confirmMove());
+        selection.addView(ModernUi.muted(this,"Karantina geri alınabilir ama yer açmaz. Kalıcı silme yer açar, geri alınamaz.",11),ModernUi.space(this,-1,-2,7));
+        boolean active=count>0&&!scanning;
+        LinearLayout buttons=ModernUi.row(this);
+        android.widget.Button quarantine=ModernUi.button(this,"Karantina",true);
+        buttons.addView(quarantine,new LinearLayout.LayoutParams(0,ModernUi.dp(this,50),1));
+        android.widget.Button delete=ModernUi.button(this,"Kalıcı sil",false);
+        delete.setTextColor(ModernUi.ACCENT_TEXT);
+        android.graphics.drawable.GradientDrawable deleteBg=ModernUi.shape(this,0x00000000,28);
+        deleteBg.setStroke(ModernUi.dp(this,1),ModernUi.ACCENT);delete.setBackground(deleteBg);
+        LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(0,ModernUi.dp(this,50),1);dp.leftMargin=ModernUi.dp(this,8);
+        buttons.addView(delete,dp);
+        for(android.widget.Button b:new android.widget.Button[]{quarantine,delete}){b.setEnabled(active);b.setAlpha(active?1:.45f);}
+        selection.addView(buttons,ModernUi.space(this,-1,-2,12));
+        quarantine.setOnClickListener(v->confirmMove(false));delete.setOnClickListener(v->confirmMove(true));
         add(selection,12);
         int shown=0;
         for(SafeScanner.Candidate c:candidates) {
@@ -316,40 +329,102 @@ public final class MainActivity extends Activity {
             add(more,10);more.setOnClickListener(v->{pageSize+=70;render();});
         }
     }
-    private void confirmMove() {
-        List<SafeScanner.Candidate> moving=new ArrayList<>();long bytes=0;
-        for(SafeScanner.Candidate c:candidates)if(picked.contains(c.key())){moving.add(c);bytes+=c.size;}
+    /** Select every movable candidate of the given type (null = all), across all pages. */
+    private void selectAll(SafeScanner.Type type) {
+        for(SafeScanner.Candidate c:candidates)
+            if((type==null||c.type==type)&&c.type!=SafeScanner.Type.EMPTY)picked.add(c.key());
+        // Never select the copy that a duplicate group keeps: one copy of each content always stays.
+        for(SafeScanner.Candidate c:candidates)
+            if(c.type==SafeScanner.Type.DUPLICATE&&c.duplicateKeep!=null&&picked.contains(c.key()))
+                picked.remove(c.duplicateKeep.getAbsolutePath());
+    }
+
+    private void confirmMove(boolean permanent) {
+        List<SafeScanner.Candidate> moving=new ArrayList<>();long bytes=0;int important=0;
+        for(SafeScanner.Candidate c:candidates)if(picked.contains(c.key())){
+            moving.add(c);bytes+=c.size;
+            if(RiskEngine.risk(c)==RiskEngine.Level.HIGH)important++;
+        }
         if(moving.isEmpty())return;
         for(SafeScanner.Candidate c:moving)if(c.type==SafeScanner.Type.DUPLICATE&&c.duplicateKeep!=null
                 && picked.contains(c.duplicateKeep.getAbsolutePath())) {
             dialog("Kopya koruması","Aynı içeriğin korunacak aslı da seçilmiş. En az bir kopyayı bırak.");return;
         }
         long total=bytes;
-        new AlertDialog.Builder(this).setTitle("Güvenli karantinaya taşı")
-                .setMessage(moving.size()+" dosya · "+ModernUi.bytes(total)+"\n\nDosyalar aynı depolama birimindeki gizli karantinaya taşınacak. Gerçek boş alan henüz artmaz.")
-                .setNegativeButton("Vazgeç",null).setPositiveButton("Taşı",(d,w)->{
-                    if(scanning)return;scanning=true;render();
-                    io.execute(()->{
-                        QuarantineManager manager=new QuarantineManager(StorageRoots.available(this));
-                        int ok=0;List<String> failure=new ArrayList<>();Set<String> moved=new HashSet<>();
-                        for(SafeScanner.Candidate c:moving){
-                            try {manager.move(c);ok++;moved.add(c.key());}
-                            catch(IOException|SecurityException ex){
-                                if(failure.size()<40)failure.add(c.file.getName()+": "+ex.getMessage());
-                            }
-                        }
-                        int success=ok;int failed=moving.size()-ok;
-                        runOnUiThread(()->{
-                            scanning=false;picked.removeAll(moved);candidates.removeIf(c->moved.contains(c.key()));render();
-                            refreshQuarantineStats();
-                            ActionLog.add(this,"Karantina",success+" taşındı, "+failed+" başarısız");
-                            new AlertDialog.Builder(this).setTitle("Karantina işlemi tamamlandı")
-                                    .setMessage(success+" taşındı · "+failed+" taşınamadı\n\n"+String.join("\n",failure))
-                                    .setPositiveButton("Karantinayı aç",(x,y)->startActivity(new Intent(this,QuarantineActivity.class)))
-                                    .setNegativeButton("Kapat",null).show();
-                        });
-                    });
-                }).show();
+        String head=moving.size()+" dosya · "+ModernUi.bytes(total)+"\n\n";
+        String warn=important>0?"Dikkat: "+important+" dosya önemli olabilir (kamera, mesajlaşma, ekran görüntüsü). "
+                +"Bunları istemiyorsan önce filtreden seçimlerini kaldır.\n\n":"";
+        if(permanent) {
+            new AlertDialog.Builder(this).setTitle("Kalıcı olarak sil")
+                    .setMessage(head+warn+"Dosyalar telefondan tamamen silinecek ve geri alınamayacak. Bu kadar yer açılır.")
+                    .setNegativeButton("Vazgeç",null)
+                    .setPositiveButton(important>0?"Yine de sil":"Sil",(d,w)->runMove(moving,true)).show();
+        } else {
+            new AlertDialog.Builder(this).setTitle("Güvenli karantinaya taşı")
+                    .setMessage(head+warn+"Dosyalar aynı depolama birimindeki gizli karantinaya taşınacak. Gerçek boş alan henüz artmaz.")
+                    .setNegativeButton("Vazgeç",null).setPositiveButton("Taşı",(d,w)->runMove(moving,false)).show();
+        }
+    }
+
+    /**
+     * Moves the files into quarantine (each re-verified on disk first). When permanent, the
+     * quarantined copies are then deleted in one batch, so deletion uses the same safety checks.
+     */
+    private void runMove(List<SafeScanner.Candidate> moving,boolean permanent) {
+        if(scanning)return;scanning=true;render();
+        TextView status=ModernUi.muted(this,"Hazırlanıyor…",14);
+        int pad=ModernUi.dp(this,22);status.setPadding(pad,pad/2,pad,pad/2);
+        AlertDialog progress=new AlertDialog.Builder(this).setTitle(permanent?"Siliniyor":"Karantinaya taşınıyor")
+                .setView(status).setCancelable(false).show();
+        int total=moving.size();
+        io.execute(()->{
+            QuarantineManager manager=new QuarantineManager(StorageRoots.available(this));
+            List<String> failure=new ArrayList<>();Set<String> moved=new HashSet<>();
+            List<TrashStore.Entry> entries=new ArrayList<>();
+            int step=0;
+            for(SafeScanner.Candidate c:moving){
+                try {entries.add(manager.move(c));moved.add(c.key());}
+                catch(IOException|SecurityException ex){
+                    if(failure.size()<40)failure.add(c.file.getName()+": "+ex.getMessage());
+                }
+                int n=++step;
+                if(n==total||n%10==0)runOnUiThread(()->status.setText(
+                        (permanent?"Doğrulanıyor ":"Taşınıyor ")+n+" / "+total));
+            }
+            int deleted=0;long freed=0;
+            if(permanent&&!entries.isEmpty()){
+                int count=entries.size();
+                List<TrashStore.PurgeResult> outcomes=manager.purgeBatch(entries,(done,all)->{
+                    if(done==all||done%10==0)runOnUiThread(()->status.setText("Siliniyor "+done+" / "+count));
+                });
+                for(TrashStore.PurgeResult r:outcomes){
+                    if(r.deleted){deleted++;freed+=r.entry.size;}
+                    else if(failure.size()<40)failure.add(r.entry.original.getName()+": "+r.reason+" (karantinada kaldı)");
+                }
+            }
+            int success=moved.size();int failed=total-success;int gone=deleted;long space=freed;
+            runOnUiThread(()->{
+                if(progress.isShowing())try{progress.dismiss();}catch(RuntimeException ignored){}
+                scanning=false;picked.removeAll(moved);candidates.removeIf(c->moved.contains(c.key()));render();
+                refreshQuarantineStats();
+                String message;
+                if(permanent){
+                    int kept=success-gone;
+                    ActionLog.add(this,"Kalıcı silme",gone+" silindi · "+ModernUi.bytes(space)+" · "+(failed+kept)+" hata");
+                    message=gone+" dosya silindi · "+ModernUi.bytes(space)+" yer açıldı"
+                            +(failed>0?"\n"+failed+" dosya silinemedi (yerinde duruyor)":"")
+                            +(kept>0?"\n"+kept+" dosya karantinada kaldı":"");
+                } else {
+                    ActionLog.add(this,"Karantina",success+" taşındı, "+failed+" başarısız");
+                    message=success+" taşındı · "+failed+" taşınamadı";
+                }
+                AlertDialog.Builder done=new AlertDialog.Builder(this).setTitle(permanent?"Silme tamamlandı":"Karantina işlemi tamamlandı")
+                        .setMessage(message+(failure.isEmpty()?"":"\n\n"+String.join("\n",failure)))
+                        .setNegativeButton("Kapat",null);
+                if(!permanent||success>gone)done.setPositiveButton("Karantinayı aç",(x,y)->startActivity(new Intent(this,QuarantineActivity.class)));
+                done.show();
+            });
+        });
     }
     private void media() {
         section("Medya merkezi","Fotoğraf ve videoların kontrolü sende",7);
