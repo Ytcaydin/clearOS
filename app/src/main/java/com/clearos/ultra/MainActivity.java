@@ -86,7 +86,7 @@ public final class MainActivity extends Activity {
         LinearLayout header=ModernUi.column(this);
         header.setPadding(ModernUi.dp(this,22),ModernUi.dp(this,20),ModernUi.dp(this,22),ModernUi.dp(this,16));
         title=ModernUi.pageTitle(this,"ClearOS");header.addView(title);
-        header.addView(ModernUi.label(this,"V5.4 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
+        header.addView(ModernUi.label(this,"V5.5 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
         root.addView(header);
         scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);
         content=ModernUi.column(this);content.setPadding(ModernUi.dp(this,18),0,ModernUi.dp(this,18),ModernUi.dp(this,24));
@@ -226,6 +226,13 @@ public final class MainActivity extends Activity {
                 +(trimFreed>0?" · "+ModernUi.bytes(trimFreed)+" açıldı":" · ölçülebilir alan yok");
         add(ModernUi.actionCard(this,"⚡","Önbelleği temizle",trimDetail,
                 ()->startActivity(new Intent(this,DeviceToolsActivity.class).putExtra("section","ultra").putExtra("run_trim",true))),6);
+        android.content.SharedPreferences unused=getSharedPreferences("unused_apps",0);
+        int unusedCount=unused.getInt("count",-1);
+        String unusedDetail=unusedCount<0?"Uzun süredir açılmayan uygulamaları bul"
+                :unusedCount==0?"Şu an uzun süredir açılmayan uygulama yok"
+                :unusedCount+" uygulama · "+ModernUi.bytes(unused.getLong("bytes",0));
+        add(ModernUi.actionCard(this,"▦","Kullanılmayan uygulamalar",unusedDetail,
+                ()->startActivity(new Intent(this,UnusedAppsActivity.class))),0);
         add(ModernUi.actionCard(this,"♻","Karantina", "Geri yükle veya kalıcı sil",
                 ()->startActivity(new Intent(this,QuarantineActivity.class))),0);
         add(ModernUi.actionCard(this,"▤","Depolama analizi", "Klasör haritası ve geçmiş",()->change(3)),0);
@@ -605,7 +612,9 @@ public final class MainActivity extends Activity {
                 ()->startActivity(new Intent(this,QuarantineActivity.class))),15);
         add(ModernUi.actionCard(this,"⚡","Ultra Mod kurulumu","Shizuku durum kontrolü ve önbellek yönetimi",
                 ()->startActivity(new Intent(this,DeviceToolsActivity.class).putExtra("section","ultra"))),9);
-        add(ModernUi.actionCard(this,"▦","Uygulamalar","Büyük / kullanılmayan uygulamaları incele",
+        add(ModernUi.actionCard(this,"▦","Kullanılmayan uygulamalar","Aylardır açılmayanları kaldır veya arşivle",
+                ()->startActivity(new Intent(this,UnusedAppsActivity.class))),9);
+        add(ModernUi.actionCard(this,"▦","Tüm uygulamalar","Boyut ve son kullanım listesi",
                 ()->startActivity(new Intent(this,DeviceToolsActivity.class).putExtra("section","apps"))),9);
         add(ModernUi.actionCard(this,"◇","Olası uygulama kalıntıları","Eski uygulamalara ait olabilecek medya klasörleri",
                 ()->startActivity(new Intent(this,DeviceToolsActivity.class).putExtra("section","residue"))),9);

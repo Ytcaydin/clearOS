@@ -77,6 +77,35 @@ public final class UltraAccess {
         return e.getClass().getSimpleName()+(e.getMessage()==null?"":" — "+e.getMessage());
     }
 
+    /** Result of a package command run through Shizuku. */
+    public static final class Shell {
+        public final boolean ok;public final String text;
+        Shell(boolean ok,String text){this.ok=ok;this.text=text;}
+    }
+    private static java.lang.reflect.Method newProcessMethod() throws Exception {
+        java.lang.reflect.Method m=Shizuku.class.getDeclaredMethod("newProcess",String[].class,String[].class,String.class);
+        m.setAccessible(true);return m;
+    }
+    /**
+     * Remove (or, on Android 15+, archive) one user app through the Shizuku shell. Blocking: call
+     * from a worker thread. "archive" keeps the app's data and home-screen icon; tapping the icon
+     * downloads it again from the store it came from.
+     */
+    public Shell removePackage(String packageName,boolean archive) {
+        if(!approved())return new Shell(false,"Shizuku çalışmıyor veya izin yok");
+        if(!AppInsights.validPackage(packageName))return new Shell(false,"Geçersiz paket adı");
+        String[] cmd=archive?new String[]{"/system/bin/pm","archive",packageName}
+                :new String[]{"/system/bin/pm","uninstall",packageName};
+        try{
+            Run r=run(newProcessMethod(),cmd,60_000);
+            String text=r.text();
+            if(!r.started)return new Shell(false,r.error==null?"Başlatılamadı":describe(r.error));
+            if(r.timedOut)return new Shell(false,"Zaman aşımı");
+            boolean ok=r.code==0&&(archive||text.contains("Success"));
+            return new Shell(ok,text.isEmpty()?"kod "+r.code:text);
+        }catch(Throwable e){return new Shell(false,describe(e));}
+    }
+
     /**
      * Primary path: run inside Shizuku's own shell process (Shizuku.newProcess, reached by reflection
      * because it is not public in API 13). A separate user-service process never came up on some

@@ -128,6 +128,8 @@ public final class DeviceToolsActivity extends Activity {
     }
     private void apps(){
         add(ModernUi.section(this,"Uygulama envanteri","Sistem uygulamaları silinmez; kaldırma sistem ayarlarında yapılır."),2);
+        add(ModernUi.actionCard(this,"▦","Kullanılmayan uygulamalar","Aylardır açılmayanları toplu kaldır veya arşivle",
+                ()->startActivity(new Intent(this,UnusedAppsActivity.class))),12);
         if(!AppInsights.hasUsageAccess(this)){
             add(ModernUi.actionCard(this,"!","Kullanım erişimi ver","Son kullanım ve depolama istatistiklerini görmek için",
                     ()->{try{startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));}catch(Exception e){alert("Ayar açılamadı",e.toString());}}),14);

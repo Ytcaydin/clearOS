@@ -66,6 +66,7 @@ public class BackgroundScanService extends JobService {
                             .putLong("suggestions",scan.suggestedBytes)
                             .putInt("count",scan.candidates.size()).apply();
                     notifyReport(scan);
+                    notifyUnusedApps();
                 }
             } finally {if(!stopped.get())jobFinished(parameters,false);}
         });
@@ -92,6 +93,32 @@ public class BackgroundScanService extends JobService {
                 .setContentIntent(click)
                 .build();
         nm.notify(JOB_ID,notification);
+    }
+    /** Report only: apps are never removed in the background. */
+    private void notifyUnusedApps() {
+        if(Build.VERSION.SDK_INT>=33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                !=PackageManager.PERMISSION_GRANTED) return;
+        SharedPreferences p=getSharedPreferences("unused_apps",0);
+        int days=p.getInt("days",90);
+        java.util.List<AppInsights.App> apps;
+        try{apps=AppInsights.unused(this,days);}catch(Exception e){return;}
+        long bytes=AppInsights.total(apps);
+        p.edit().putInt("count",apps.size()).putLong("bytes",bytes).putLong("when",System.currentTimeMillis()).apply();
+        if(apps.isEmpty())return;
+        NotificationManager nm=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);
+        if(nm==null)return;
+        NotificationChannel channel=new NotificationChannel("unused_apps","Kullanılmayan uygulamalar",
+                NotificationManager.IMPORTANCE_DEFAULT);
+        channel.setDescription("Uzun süredir açılmayan uygulamalar için haftalık hatırlatma; hiçbir şey kendiliğinden silinmez");
+        nm.createNotificationChannel(channel);
+        PendingIntent click=PendingIntent.getActivity(this,JOB_ID+1,new Intent(this,UnusedAppsActivity.class),
+                PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        String period=days>=180?"6 aydır":days>=90?"3 aydır":"1 aydır";
+        nm.notify(JOB_ID+1,new Notification.Builder(this,"unused_apps")
+                .setSmallIcon(R.drawable.ic_clearos_status)
+                .setContentTitle(apps.size()+" uygulama "+period+" açılmadı")
+                .setContentText(ModernUi.bytes(bytes)+" yer kaplıyorlar · incelemek için dokun")
+                .setAutoCancel(true).setContentIntent(click).build());
     }
     @Override public boolean onStopJob(JobParameters parameters) {
         stopped.set(true);

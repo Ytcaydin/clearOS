@@ -1,5 +1,13 @@
 # Sürüm Geçmişi
 
+## 5.5.0
+- Yeni "Kullanılmayan uygulamalar" ekranı: 1, 3 veya 6 aydır açılmayan uygulamalar boyutlarıyla listelenir.
+- Ultra Mod bağlıyken seçilenler tek seferde kaldırılır; Android 15+ cihazlarda "Arşivle" verileri ve simgeyi koruyarak uygulamayı siler (Play Store'dan geri iner). Shizuku yoksa Android her uygulama için onay ister.
+- Sistem uygulamaları, klavye, ana ekran, varsayılan tarayıcı/SMS/telefon, erişilebilirlik hizmetleri, cihaz yöneticileri ve Shizuku hiç listelenmez.
+- Banka, kimlik doğrulayıcı, şifre, e-Devlet ve VPN uygulamaları işaretlenir ve "Tümünü seç" bunları seçmez.
+- Müzik/navigasyon gibi arka planda çalışan uygulamaların kullanımı da sayılır; yeni kurulan uygulama "kullanılmamış" sayılmaz.
+- Haftalık kontrol, kullanılmayan uygulama varsa bildirim gönderir; hiçbir uygulama kendiliğinden silinmez.
+
 ## 5.4.0
 - Fotoğraf dedektifi: "Tümünü seç" ve "Kalıcı sil" eklendi; silme sonunda açılan yer raporlanır.
 - Her benzer grubun başında korunacak fotoğraf küçük resmiyle gösterilir; korunan fotoğraf hiçbir zaman seçilemez.
