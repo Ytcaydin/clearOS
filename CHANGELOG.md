@@ -1,5 +1,11 @@
 # Sürüm Geçmişi
 
+## 5.6.0
+- Mesajlaşma medyası ekranı yenilendi: Video, Fotoğraf, Belge, Sesli mesaj, Ses, Görülen durumlar ve Çıkartma kartları dokunulabilir; dokununca o türün dosyaları büyükten küçüğe listelenir.
+- Tarih (1 ay+, 6 ay+, 1 yıl+) ve uygulama (WhatsApp, WhatsApp Business, Telegram) filtreleri.
+- Küçük resimler arka planda yükleniyor; animasyonlu WebP çıkartmalar ve videolar da önizleniyor. Küçük resme dokununca dosya açılır.
+- Tümünü seç, Karantina ve Kalıcı sil; gönderilen dosyaların kopyaları ayrıca belirtilir. Mesajların kendisine dokunulmaz.
+
 ## 5.5.0
 - Yeni "Kullanılmayan uygulamalar" ekranı: 1, 3 veya 6 aydır açılmayan uygulamalar boyutlarıyla listelenir.
 - Ultra Mod bağlıyken seçilenler tek seferde kaldırılır; Android 15+ cihazlarda "Arşivle" verileri ve simgeyi koruyarak uygulamayı siler (Play Store'dan geri iner). Shizuku yoksa Android her uygulama için onay ister.

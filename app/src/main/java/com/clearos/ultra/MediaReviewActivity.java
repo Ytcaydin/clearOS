@@ -40,7 +40,7 @@ public final class MediaReviewActivity extends Activity {
     private TextView selectedSummary;
     @Override public void onCreate(Bundle b){super.onCreate(b);section=getIntent().getStringExtra("section");
         if(section==null)section="photos";build();}
-    @Override public void onDestroy(){stopped.set(true);io.shutdownNow();super.onDestroy();}
+    @Override public void onDestroy(){stopped.set(true);io.shutdownNow();thumbs.shutdownNow();super.onDestroy();}
     private void build(){
         root=ModernUi.column(this);root.setBackgroundColor(ModernUi.BG);
         root.setPadding(ModernUi.dp(this,19),ModernUi.dp(this,18),ModernUi.dp(this,19),0);
@@ -281,50 +281,223 @@ public final class MediaReviewActivity extends Activity {
         preview.setOnClickListener(v->ModernUi.openFile(this,c.file));
         row.setOnClickListener(v->check.performClick());add(row,8);
     }
+    // ---- Messenger media: browse by kind, age and app; preview; quarantine or delete ----
+    private MessengerInspector.Result msg;
+    private String msgKind=null,msgApp=null;
+    private int msgAge=0,msgPage=0;
+    private final Set<String> msgSelected=new HashSet<>();
+    private TextView msgSelText;
+    private final ExecutorService thumbs=Executors.newFixedThreadPool(3);
+    private final android.util.LruCache<String,Bitmap> thumbCache=new android.util.LruCache<String,Bitmap>(16*1024*1024){
+        @Override protected int sizeOf(String k,Bitmap b){return b.getByteCount();}
+    };
+    private static final int MSG_PAGE=40;
+    private static final int[] AGES={0,30,180,365};
+    private static final String[] AGE_LABELS={"Tüm tarihler","1 ay+","6 ay+","1 yıl+"};
+
     private void messenger(){
-        add(ModernUi.section(this,"Mesajlaşma analizi","WhatsApp / Telegram erişilebilir medya klasörleri"),4);
+        items.removeAllViews();
+        add(ModernUi.section(this,"Mesajlaşma analizi","WhatsApp / Telegram medya klasörleri"),4);
+        info("Sohbetler ve mesaj veritabanları okunmaz. Yalnızca telefonda duran fotoğraf, video, ses ve belgeler listelenir.");
         Button scan=ModernUi.button(this,"Medya dosyalarını tara",true);add(scan,15);
         scan.setOnClickListener(v->{scan.setEnabled(false);scan.setText("Taranıyor…");
             io.execute(()->{
                 MessengerInspector.Result report=MessengerInspector.scan();
-                runOnUiThread(()->{if(isDestroyed())return;items.removeAllViews();
-                    add(ModernUi.text(this,ModernUi.bytes(report.total),25,ModernUi.TEXT,true),0);
-                    info(report.count+" erişilebilir medya dosyası · Mesajlar ve veritabanları taranmaz.");
-                    for(java.util.Map.Entry<String,Long> e:report.byType.entrySet()){
-                        LinearLayout card=ModernUi.card(this);
-                        card.addView(ModernUi.text(this,e.getKey(),14,ModernUi.TEXT,true));
-                        card.addView(ModernUi.muted(this,ModernUi.bytes(e.getValue()),12),ModernUi.space(this,-1,-2,6));
-                        add(card,9);
-                    }
-                    add(ModernUi.section(this,"Medya önizlemeleri","İlk 24 erişilebilir fotoğraf · Salt okunur"),20);
-                    for(MessengerInspector.Item photo:report.photoPreviews){
-                        LinearLayout row=ModernUi.row(this);
-                        row.setBackground(ModernUi.outlined(this,ModernUi.PANEL,15));
-                        row.setPadding(ModernUi.dp(this,9),ModernUi.dp(this,9),ModernUi.dp(this,9),ModernUi.dp(this,9));
-                        ImageView preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                        try{BitmapFactory.Options options=new BitmapFactory.Options();options.inJustDecodeBounds=true;
-                            BitmapFactory.decodeFile(photo.file.getAbsolutePath(),options);options.inJustDecodeBounds=false;
-                            options.inSampleSize=1;
-                            while(Math.max(options.outWidth,options.outHeight)/options.inSampleSize>144)options.inSampleSize*=2;
-                            preview.setImageBitmap(BitmapFactory.decodeFile(photo.file.getAbsolutePath(),options));
-                        }catch(Exception|OutOfMemoryError ignored){}
-                        row.addView(preview,new LinearLayout.LayoutParams(ModernUi.dp(this,56),ModernUi.dp(this,56)));
-                        LinearLayout text=ModernUi.column(this);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
-                        p.leftMargin=ModernUi.dp(this,12);row.addView(text,p);
-                        text.addView(ModernUi.text(this,photo.file.getName(),12,ModernUi.TEXT,true));
-                        text.addView(ModernUi.muted(this,ModernUi.bytes(photo.size),11),ModernUi.space(this,-1,-2,5));
-                        row.setOnClickListener(x->message(photo.file.getName(),photo.file.getAbsolutePath()));add(row,8);
-                    }
-                    add(ModernUi.section(this,"Büyük dosyalar","Salt okunur inceleme · dosyalara dokunulmaz"),22);
-                    for(MessengerInspector.Item item:report.large){
-                        LinearLayout c=ModernUi.card(this);
-                        c.addView(ModernUi.text(this,item.file.getName(),13,ModernUi.TEXT,true));
-                        c.addView(ModernUi.muted(this,ModernUi.bytes(item.size)+" · "+item.kind,11),ModernUi.space(this,-1,-2,7));
-                        c.setOnClickListener(x->message(item.file.getName(),item.file.getAbsolutePath()));add(c,7);
-                    }
-                });
+                runOnUiThread(()->{if(isDestroyed())return;msg=report;msgSelected.clear();msgPage=0;drawMessenger();});
             });
         });
-        info("Erişimi kısıtlı Android/data konumları veya özel sohbet verileri okunamaz. Dosyaların silinmesi için ayrı güvenli değerlendirme gerekir.");
+    }
+    private List<MessengerInspector.Item> msgFiltered(){
+        long now=System.currentTimeMillis();List<MessengerInspector.Item> out=new ArrayList<>();
+        for(MessengerInspector.Item it:msg.items){
+            if(msgKind!=null&&!msgKind.equals(it.kind))continue;
+            if(msgApp!=null&&!msgApp.equals(it.app))continue;
+            if(msgAge>0&&now-it.modified<msgAge*86_400_000L)continue;
+            out.add(it);
+        }
+        return out;
+    }
+    private TextView chip(String text,boolean on,Runnable click){
+        TextView c=ModernUi.badge(this,text,on?ModernUi.TEAL:ModernUi.MUTED);
+        c.setPadding(ModernUi.dp(this,14),ModernUi.dp(this,10),ModernUi.dp(this,14),ModernUi.dp(this,10));
+        c.setOnClickListener(v->click.run());return c;
+    }
+    private void chipRow(List<TextView> chips,int top){
+        android.widget.HorizontalScrollView sc=new android.widget.HorizontalScrollView(this);sc.setHorizontalScrollBarEnabled(false);
+        LinearLayout row=ModernUi.row(this);sc.addView(row);
+        for(int i=0;i<chips.size();i++){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
+            if(i>0)lp.leftMargin=ModernUi.dp(this,8);row.addView(chips.get(i),lp);}
+        add(sc,top);
+    }
+    private void drawMessenger(){
+        items.removeAllViews();
+        add(ModernUi.label(this,"Mesajlaşma medyası",10,ModernUi.MUTED),4);
+        add(ModernUi.figure(this,ModernUi.bytes(msg.total),40,ModernUi.TEXT),4);
+        List<String> appNames=new ArrayList<>(msg.apps);java.util.Collections.sort(appNames);
+        info(msg.count+" dosya"+(appNames.isEmpty()?"":" · "+String.join(", ",appNames)));
+        if(msg.count==0){info("WhatsApp veya Telegram medya klasörü bulunamadı.");return;}
+
+        // Kind cards, two per row. Tap to filter, tap again to clear.
+        LinearLayout line=null;int col=0;
+        for(String k:MessengerInspector.KINDS){
+            long[] v=msg.byKind.get(k);if(v==null||v[0]==0)continue;
+            if(col%2==0){line=ModernUi.row(this);add(line,col==0?16:8);}
+            LinearLayout card=ModernUi.card(this);
+            boolean on=k.equals(msgKind);
+            if(on){android.graphics.drawable.GradientDrawable bg=ModernUi.outlined(this,ModernUi.PANEL2,18);
+                bg.setStroke(ModernUi.dp(this,1),ModernUi.TEXT);card.setBackground(bg);}
+            card.addView(ModernUi.label(this,k,10,on?ModernUi.TEXT:ModernUi.MUTED));
+            card.addView(ModernUi.text(this,ModernUi.bytes(v[1]),18,ModernUi.TEXT,true),ModernUi.space(this,-1,-2,6));
+            card.addView(ModernUi.muted(this,v[0]+" dosya",11),ModernUi.space(this,-1,-2,2));
+            card.setOnClickListener(x->{msgKind=on?null:k;msgPage=0;drawMessenger();});
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);if(col%2==1)lp.leftMargin=ModernUi.dp(this,8);
+            line.addView(card,lp);col++;
+        }
+        if(col%2==1&&line!=null)line.addView(new android.view.View(this),new LinearLayout.LayoutParams(0,1,1));
+
+        List<TextView> ages=new ArrayList<>();
+        for(int i=0;i<AGES.length;i++){int a=AGES[i];ages.add(chip(AGE_LABELS[i],msgAge==a,()->{msgAge=a;msgPage=0;drawMessenger();}));}
+        chipRow(ages,16);
+        if(appNames.size()>1){
+            List<TextView> apps=new ArrayList<>();
+            apps.add(chip("Tüm uygulamalar",msgApp==null,()->{msgApp=null;msgPage=0;drawMessenger();}));
+            for(String a:appNames)apps.add(chip(a,a.equals(msgApp),()->{msgApp=a;msgPage=0;drawMessenger();}));
+            chipRow(apps,8);
+        }
+
+        List<MessengerInspector.Item> shown=msgFiltered();
+        long bytes=0;for(MessengerInspector.Item it:shown)bytes+=it.size;
+        add(ModernUi.section(this,(msgKind==null?"Tüm medya":msgKind)+" · "+ModernUi.bytes(bytes),
+                shown.size()+" dosya · büyükten küçüğe"),20);
+        if(shown.isEmpty()){info("Bu filtreye uyan dosya yok.");return;}
+
+        LinearLayout pick=ModernUi.row(this);
+        Button all=ModernUi.button(this,"Tümünü seç",false),none=ModernUi.button(this,"Seçimi kaldır",false);
+        pick.addView(all,new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1));
+        LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);np.leftMargin=ModernUi.dp(this,8);
+        pick.addView(none,np);add(pick,10);
+        all.setOnClickListener(v->{for(MessengerInspector.Item it:shown)msgSelected.add(it.file.getAbsolutePath());drawMessenger();});
+        none.setOnClickListener(v->{msgSelected.clear();drawMessenger();});
+        msgSelText=ModernUi.muted(this,"",12);add(msgSelText,10);updateMsgSelection();
+        LinearLayout acts=ModernUi.row(this);
+        Button move=ModernUi.button(this,"Karantina",true),del=ModernUi.dangerButton(this,"Kalıcı sil");
+        acts.addView(move,new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1));
+        LinearLayout.LayoutParams dp=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);dp.leftMargin=ModernUi.dp(this,8);
+        acts.addView(del,dp);add(acts,8);
+        move.setOnClickListener(v->confirmMessenger(false));del.setOnClickListener(v->confirmMessenger(true));
+
+        int pages=(shown.size()+MSG_PAGE-1)/MSG_PAGE;if(msgPage>=pages)msgPage=pages-1;
+        int start=msgPage*MSG_PAGE,end=Math.min(shown.size(),start+MSG_PAGE);
+        for(int i=start;i<end;i++)add(msgRow(shown.get(i)),8);
+        if(pages>1){
+            LinearLayout nav=ModernUi.row(this);
+            Button prev=ModernUi.button(this,"Önceki",false),next=ModernUi.button(this,"Sonraki",false);
+            nav.addView(prev,new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1));
+            LinearLayout.LayoutParams r=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);r.leftMargin=ModernUi.dp(this,8);
+            nav.addView(next,r);add(nav,14);
+            prev.setEnabled(msgPage>0);next.setEnabled(msgPage<pages-1);
+            prev.setOnClickListener(v->{msgPage--;drawMessenger();});next.setOnClickListener(v->{msgPage++;drawMessenger();});
+            info("Sayfa "+(msgPage+1)+" / "+pages);
+        }
+        info("Küçük resme dokun: aç. Satıra dokun: seç.");
+    }
+    private void updateMsgSelection(){
+        if(msgSelText==null||msg==null)return;
+        long b=0;int n=0;for(MessengerInspector.Item it:msg.items)if(msgSelected.contains(it.file.getAbsolutePath())){n++;b+=it.size;}
+        msgSelText.setText(n==0?"Seçili dosya yok":n+" dosya seçili · "+ModernUi.bytes(b));
+    }
+    private android.view.View msgRow(MessengerInspector.Item it){
+        String key=it.file.getAbsolutePath();
+        LinearLayout row=ModernUi.row(this);row.setBackground(ModernUi.outlined(this,ModernUi.PANEL,16));
+        int pad=ModernUi.dp(this,9);row.setPadding(pad,pad,ModernUi.dp(this,4),pad);
+        android.view.View thumb;
+        if(it.visual()){
+            ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            img.setBackground(ModernUi.shape(this,ModernUi.PANEL2,10));img.setClipToOutline(true);
+            img.setTag(key);loadThumb(img,it);thumb=img;
+        } else {
+            String name=it.file.getName();int dot=name.lastIndexOf('.');
+            String ext=dot>0&&name.length()-dot<=6?name.substring(dot+1).toUpperCase(java.util.Locale.ROOT):"DOSYA";
+            TextView t=ModernUi.label(this,ext,10,ModernUi.MUTED);t.setGravity(android.view.Gravity.CENTER);
+            t.setBackground(ModernUi.shape(this,ModernUi.PANEL2,10));thumb=t;
+        }
+        thumb.setContentDescription(it.file.getName()+" aç");
+        thumb.setOnClickListener(v->ModernUi.openFile(this,it.file));
+        row.addView(thumb,new LinearLayout.LayoutParams(ModernUi.dp(this,56),ModernUi.dp(this,56)));
+        LinearLayout text=ModernUi.column(this);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,-2,1);
+        tp.leftMargin=ModernUi.dp(this,12);row.addView(text,tp);
+        text.addView(ModernUi.text(this,ModernUi.bytes(it.size)+(it.video()&&!it.kind.equals(MessengerInspector.VIDEO)?" · video":""),14,ModernUi.TEXT,true));
+        String date=new java.text.SimpleDateFormat("d MMM yyyy",java.util.Locale.forLanguageTag("tr")).format(new java.util.Date(it.modified));
+        text.addView(ModernUi.muted(this,it.app+" · "+date+(it.sent?" · gönderilen":""),11),ModernUi.space(this,-1,-2,3));
+        TextView name=ModernUi.muted(this,it.file.getName(),10);name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);text.addView(name,ModernUi.space(this,-1,-2,2));
+        CheckBox check=new CheckBox(this);check.setChecked(msgSelected.contains(key));
+        check.setButtonTintList(android.content.res.ColorStateList.valueOf(ModernUi.TEAL));
+        row.addView(check,new LinearLayout.LayoutParams(ModernUi.dp(this,44),ModernUi.dp(this,44)));
+        check.setOnClickListener(v->{if(!msgSelected.add(key))msgSelected.remove(key);updateMsgSelection();});
+        row.setOnClickListener(v->check.performClick());
+        return row;
+    }
+    /** Off the UI thread; ImageDecoder-based, so animated WebP stickers and videos work too. */
+    private void loadThumb(ImageView img,MessengerInspector.Item it){
+        String key=it.file.getAbsolutePath();
+        Bitmap cached=thumbCache.get(key);if(cached!=null){img.setImageBitmap(cached);return;}
+        thumbs.execute(()->{
+            Bitmap b=null;android.util.Size size=new android.util.Size(168,168);
+            try{b=it.video()?android.media.ThumbnailUtils.createVideoThumbnail(it.file,size,null)
+                    :android.media.ThumbnailUtils.createImageThumbnail(it.file,size,null);}
+            catch(Throwable ignored){}
+            if(b==null)return;
+            Bitmap done=b;thumbCache.put(key,done);
+            runOnUiThread(()->{if(key.equals(img.getTag()))img.setImageBitmap(done);});
+        });
+    }
+    private void confirmMessenger(boolean permanent){
+        if(busy||msg==null)return;
+        List<SafeScanner.Candidate> list=new ArrayList<>();long bytes=0;int sent=0;
+        List<File> roots=StorageRoots.available(this);
+        for(MessengerInspector.Item it:msg.items){
+            if(!msgSelected.contains(it.file.getAbsolutePath()))continue;
+            File root=null;
+            try{String p=it.file.getCanonicalPath();for(File r:roots)if(p.startsWith(r.getCanonicalPath()+File.separator))root=r;}
+            catch(Exception ignored){}
+            if(root==null)continue;
+            list.add(new SafeScanner.Candidate(it.file,root,it.size,it.modified,SafeScanner.Type.MESSENGER,false,
+                    it.app+" · "+it.kind,null,null));
+            bytes+=it.size;if(it.sent)sent++;
+        }
+        if(list.isEmpty()){message("Seçim gerekli","Önce dosya seç.");return;}
+        String text=list.size()+" dosya · "+ModernUi.bytes(bytes)+"\n\n"
+                +"Mesajların kendisi silinmez; sohbette bu medya \"bulunamadı\" olarak görünür."
+                +(sent>0?"\n\n"+sent+" tanesi senin gönderdiğin dosyaların telefondaki kopyası.":"")
+                +(permanent?"\n\nKalıcı silinen dosyalar geri alınamaz.":"\n\nKarantinadaki dosyalar geri yüklenebilir; yer açmak için sonra karantinadan silinmeleri gerekir.");
+        List<SafeScanner.Candidate> targets=list;
+        new AlertDialog.Builder(this).setTitle(permanent?"Kalıcı sil":"Karantinaya taşı").setMessage(text)
+                .setNegativeButton("Vazgeç",null)
+                .setPositiveButton(permanent?"Sil":"Taşı",(d,w)->runMessenger(targets,permanent)).show();
+    }
+    private void runMessenger(List<SafeScanner.Candidate> targets,boolean permanent){
+        busy=true;TextView[] status=new TextView[1];
+        AlertDialog progress=ModernUi.progressDialog(this,permanent?"Siliniyor":"Karantinaya taşınıyor",status);
+        io.execute(()->{
+            ModernUi.BatchOutcome o=ModernUi.moveOrDelete(this,targets,permanent,t->status[0].setText(t));
+            ActionLog.add(this,permanent?"Mesajlaşma medyası silme":"Mesajlaşma medyası karantina",
+                    permanent?o.deleted+" silindi · "+ModernUi.bytes(o.freed):o.moved.size()+" taşındı");
+            runOnUiThread(()->{
+                busy=false;
+                try{if(progress.isShowing())progress.dismiss();}catch(RuntimeException ignored){}
+                if(isDestroyed())return;
+                // Drop moved files from the report and its totals.
+                java.util.Iterator<MessengerInspector.Item> iter=msg.items.iterator();
+                while(iter.hasNext()){MessengerInspector.Item it=iter.next();
+                    if(!o.moved.contains(it.file.getAbsolutePath()))continue;
+                    iter.remove();msg.count--;msg.total-=it.size;
+                    long[] k=msg.byKind.get(it.kind);if(k!=null){k[0]--;k[1]-=it.size;}
+                }
+                msgSelected.removeAll(o.moved);
+                drawMessenger();
+                message(permanent?"Silme tamamlandı":"Karantina sonucu",ModernUi.outcomeText(o,targets.size(),permanent));
+            });
+        });
     }
 }
