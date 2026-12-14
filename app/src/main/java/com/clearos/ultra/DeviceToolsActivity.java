@@ -191,11 +191,32 @@ public final class DeviceToolsActivity extends Activity {
                     content.removeAllViews();add(ModernUi.section(this,found.size()+" olası kalıntı", "Silme öncesi dosyaları mutlaka incele."),2);
                     for(AppResidueInspector.Residue r:found)
                         add(ModernUi.actionCard(this,"◇",r.packageId,r.files+" dosya · "+ModernUi.bytes(r.bytes),
-                                ()->alert("Olası kalıntı",r.folder.getAbsolutePath()+
-                                        "\n\nBu klasör güvenle silinebilir diye doğrulanmadı. Otomatik işlem yapılmadı.")),8);
+                                ()->residueDialog(r)),8);
                 });
             });
         });
+    }
+    /** The package is no longer installed, so this folder belongs to nobody. Delete on request. */
+    private void residueDialog(AppResidueInspector.Residue r){
+        if(isFinishing()||isDestroyed())return;
+        new AlertDialog.Builder(this).setTitle(r.packageId)
+                .setMessage(r.folder.getAbsolutePath()+"\n\n"+r.files+" dosya · "+ModernUi.bytes(r.bytes)
+                        +"\n\nBu paket telefonda kurulu değil; klasör artık hiçbir uygulamaya ait değil. "
+                        +"İçinde saklamak istediğin bir şey olabilir (ör. dışa aktarılmış dosya).")
+                .setNegativeButton("Kapat",null)
+                .setPositiveButton("Kalıcı sil",(d,w)->executor.execute(()->{
+                    boolean stillGone;
+                    try{getPackageManager().getPackageInfo(r.packageId,PackageManager.MATCH_UNINSTALLED_PACKAGES);stillGone=false;}
+                    catch(PackageManager.NameNotFoundException e){stillGone=true;}
+                    Leftovers.Cleaned c=stillGone?Leftovers.delete(this,java.util.Collections.singletonList(r.folder),new java.util.ArrayList<>()):null;
+                    if(c!=null)ActionLog.add(this,"Kalıntı silme",r.packageId+" · "+ModernUi.bytes(c.bytes));
+                    runOnUiThread(()->{
+                        if(c==null){alert("Silinmedi",r.packageId+" yeniden kurulmuş; klasörü artık o kullanıyor.");return;}
+                        alert(c.failed.isEmpty()?"Silindi":"Kısmen silindi",ModernUi.bytes(c.bytes)+" silindi"
+                                +(c.failed.isEmpty()?"":"\n"+String.join("\n",c.failed)));
+                        content.removeAllViews();residue();
+                    });
+                })).show();
     }
     private boolean showSetup=false;
     private void ultra(){

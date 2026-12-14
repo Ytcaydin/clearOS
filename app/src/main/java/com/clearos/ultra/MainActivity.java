@@ -86,7 +86,7 @@ public final class MainActivity extends Activity {
         LinearLayout header=ModernUi.column(this);
         header.setPadding(ModernUi.dp(this,22),ModernUi.dp(this,20),ModernUi.dp(this,22),ModernUi.dp(this,16));
         title=ModernUi.pageTitle(this,"ClearOS");header.addView(title);
-        header.addView(ModernUi.label(this,"V5.7 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
+        header.addView(ModernUi.label(this,"V5.8 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
         root.addView(header);
         scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);
         content=ModernUi.column(this);content.setPadding(ModernUi.dp(this,18),0,ModernUi.dp(this,18),ModernUi.dp(this,24));
@@ -618,7 +618,7 @@ public final class MainActivity extends Activity {
                 ()->startActivity(new Intent(this,HiddenAppsActivity.class))),9);
         add(ModernUi.actionCard(this,"▦","Tüm uygulamalar","Boyut ve son kullanım listesi",
                 ()->startActivity(new Intent(this,DeviceToolsActivity.class).putExtra("section","apps"))),9);
-        add(ModernUi.actionCard(this,"◇","Olası uygulama kalıntıları","Eski uygulamalara ait olabilecek medya klasörleri",
+        add(ModernUi.actionCard(this,"◇","Uygulama kalıntıları","Silinmiş uygulamalardan kalan klasörleri bul ve sil",
                 ()->startActivity(new Intent(this,DeviceToolsActivity.class).putExtra("section","residue"))),9);
         add(ModernUi.actionCard(this,"◷","Otomasyon ve ayarlar","Haftalık tarama, korunan klasörler",
                 ()->startActivity(new Intent(this,DeviceToolsActivity.class).putExtra("section","settings"))),9);

@@ -97,8 +97,8 @@ public final class UltraAccess {
      */
     public Shell packageCommand(String tool,String... args) {
         if(!approved())return new Shell(false,"Shizuku çalışmıyor veya izin yok");
-        if(!tool.equals("pm")&&!tool.equals("dumpsys"))return new Shell(false,"İzin verilmeyen komut");
-        for(String a:args)if(!a.matches("[A-Za-z0-9._-]+"))return new Shell(false,"Geçersiz argüman");
+        if(!tool.equals("pm")&&!tool.equals("dumpsys")&&!tool.equals("bmgr"))return new Shell(false,"İzin verilmeyen komut");
+        for(String a:args)if(!a.matches("[A-Za-z0-9._/-]+")||a.contains(".."))return new Shell(false,"Geçersiz argüman");
         String[] cmd=new String[args.length+1];cmd[0]="/system/bin/"+tool;System.arraycopy(args,0,cmd,1,args.length);
         try{
             Run r=run(newProcessMethod(),cmd,30_000);

@@ -259,6 +259,7 @@ public final class HiddenAppsActivity extends Activity {
             return;
         }
         io.execute(()->{
+            Leftovers.Found trace=Leftovers.collect(this,k.pkg,k.name);
             UltraAccess.Shell r=access.removePackage(k.pkg,false);
             boolean gone=true;
             try{getPackageManager().getPackageInfo(k.pkg,PackageManager.MATCH_UNINSTALLED_PACKAGES);gone=false;}
@@ -267,6 +268,10 @@ public final class HiddenAppsActivity extends Activity {
             ActionLog.add(this,"Uygulama kaydı kaldırma",k.pkg+" · "+(ok?"başarılı":r.text));
             runOnUiThread(()->{
                 if(isDestroyed())return;
+                if(ok){Leftovers.offer(this,java.util.Collections.singletonList(trace),access,()->{
+                    new AlertDialog.Builder(this).setTitle("Kaldırıldı")
+                            .setMessage(k.name+" telefondan tamamen silindi. İstersen yeni APK'yı şimdi kurabilirsin.")
+                            .setPositiveButton("Tamam",null).show();load();});return;}
                 new AlertDialog.Builder(this).setTitle(ok?"Kaldırıldı":"Kaldırılamadı")
                         .setMessage(ok?k.name+" telefondan tamamen silindi. Yeni APK'yı şimdi kurabilirsin."
                                 :"Android kaydı silmedi: "+r.text+"\n\nUygulama başka bir profilde (Gizli Alan) kuruluysa önce oradan kaldırılması gerekebilir.")

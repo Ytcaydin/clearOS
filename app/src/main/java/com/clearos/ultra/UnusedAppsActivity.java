@@ -256,15 +256,18 @@ public final class UnusedAppsActivity extends Activity {
         Set<String> keep=AppInsights.protectedPackages(this);
         io.execute(()->{
             int ok=0;long freed=0;List<String> fails=new ArrayList<>();Set<String> gone=new HashSet<>();
+            List<Leftovers.Found> traces=new ArrayList<>();
             for(int i=0;i<list.size();i++){
                 AppInsights.App a=list.get(i);int n=i+1;
                 runOnUiThread(()->status[0].setText(n+" / "+list.size()+"\n"+a.name));
                 if(keep.contains(a.packageName)){fails.add(a.name+": korunan uygulama");continue;}
                 if(archive&&!a.fromPlayStore()){fails.add(a.name+": Play Store dışı, atlandı");continue;}
                 if(!installed(a.packageName)){gone.add(a.packageName);continue;}
+                // Must be found before removal: Android forgets who created a shared file afterwards.
+                Leftovers.Found trace=archive?null:Leftovers.collect(this,a.packageName,a.name);
                 UltraAccess.Shell r=access.removePackage(a.packageName,archive);
                 boolean removed=archive?r.ok:!installed(a.packageName);
-                if(removed){ok++;gone.add(a.packageName);freed+=Math.max(0,archive?a.appBytes:a.storage);}
+                if(removed){ok++;gone.add(a.packageName);freed+=Math.max(0,archive?a.appBytes:a.storage);if(trace!=null)traces.add(trace);}
                 else fails.add(a.name+": "+r.text.replace('\n',' '));
             }
             int done=ok;long space=freed;
@@ -275,10 +278,11 @@ public final class UnusedAppsActivity extends Activity {
                 try{if(progress.isShowing())progress.dismiss();}catch(RuntimeException ignored){}
                 if(isDestroyed())return;
                 selected.removeAll(gone);
-                message(archive?"Arşivleme tamamlandı":"Kaldırma tamamlandı",
+                Runnable summary=()->{message(archive?"Arşivleme tamamlandı":"Kaldırma tamamlandı",
                         done+" uygulama "+(archive?"arşivlendi":"kaldırıldı")+" · "+ModernUi.bytes(space)+" açıldı"
                                 +(fails.isEmpty()?"":"\n\nYapılamayanlar:\n"+String.join("\n",fails)));
-                load();
+                    load();};
+                if(archive||traces.isEmpty())summary.run();else Leftovers.offer(this,traces,access,summary);
             });
         });
     }
@@ -295,12 +299,20 @@ public final class UnusedAppsActivity extends Activity {
         AppInsights.App a=queue.poll();
         if(a==null){finishQueue();return;}
         if(!installed(a.packageName)){queueDone.add(a);nextInQueue();return;}
-        Intent i=new Intent(Intent.ACTION_UNINSTALL_PACKAGE,Uri.parse("package:"+a.packageName))
-                .putExtra(Intent.EXTRA_RETURN_RESULT,true);
-        try{startActivityForResult(i,REQ_UNINSTALL);pending=a;}
-        catch(Exception e){nextInQueue();}
+        io.execute(()->{
+            Leftovers.Found trace=Leftovers.collect(this,a.packageName,a.name);
+            runOnUiThread(()->{
+                if(isDestroyed())return;
+                queueTraces.put(a.packageName,trace);
+                Intent i=new Intent(Intent.ACTION_UNINSTALL_PACKAGE,Uri.parse("package:"+a.packageName))
+                        .putExtra(Intent.EXTRA_RETURN_RESULT,true);
+                try{startActivityForResult(i,REQ_UNINSTALL);pending=a;}
+                catch(Exception e){nextInQueue();}
+            });
+        });
     }
     private AppInsights.App pending;
+    private final Map<String,Leftovers.Found> queueTraces=new HashMap<>();
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         if(request!=REQ_UNINSTALL)return;
@@ -317,8 +329,12 @@ public final class UnusedAppsActivity extends Activity {
         for(AppInsights.App a:queueDone){freed+=Math.max(0,a.storage);gone.add(a.packageName);}
         selected.removeAll(gone);
         ActionLog.add(this,"Uygulama kaldırma",queueDone.size()+" / "+queueTotal+" · "+ModernUi.bytes(freed));
-        message("Kaldırma tamamlandı",queueDone.size()+" / "+queueTotal+" uygulama kaldırıldı · "+ModernUi.bytes(freed)+" açıldı");
-        load();
+        List<Leftovers.Found> traces=new ArrayList<>();
+        for(AppInsights.App a:queueDone){Leftovers.Found t=queueTraces.get(a.packageName);if(t!=null)traces.add(t);}
+        queueTraces.clear();
+        String text=queueDone.size()+" / "+queueTotal+" uygulama kaldırıldı · "+ModernUi.bytes(freed)+" açıldı";
+        Runnable summary=()->{message("Kaldırma tamamlandı",text);load();};
+        if(traces.isEmpty())summary.run();else Leftovers.offer(this,traces,access,summary);
     }
 
     private void message(String t,String m){

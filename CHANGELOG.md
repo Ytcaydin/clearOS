@@ -1,5 +1,13 @@
 # Sürüm Geçmişi
 
+## 5.8.0
+- İz bırakmadan kaldırma: ClearOS ile kaldırılan her uygulamanın geride kalanları kaldırmadan hemen önce tespit edilir ve kaldırma sonrası tek ekranda sunulur:
+  - uygulama klasörleri (Android/media/<paket>, depolama kökü ve Documents/Download/Pictures/Movies/Music/DCIM altında uygulama adıyla açılmış klasörler) – varsayılan seçili;
+  - uygulamanın ortak klasörlere kaydettiği dosyalar (MediaStore sahibi) – kişisel olabileceği için varsayılan seçili değil;
+  - Ultra Mod ile Google yedeğindeki verileri (bmgr wipe).
+- Silinen yollar medya dizininden de düşürülür (galeri ve dosya seçicilerde hayalet kayıt kalmaz).
+- "Uygulama kalıntıları" ekranında artık kurulu olmayan paketlerin klasörleri kalıcı silinebilir.
+
 ## 5.7.0
 - Yeni "Kayıp uygulamalar" ekranı: telefonda kaydı olup listede görünmeyen uygulamaları bulur (bu kullanıcı için kaldırılmış ama kaydı duran, devre dışı, askıya alınmış, arşivlenmiş, simgesi olmayan).
 - Arama kutusu sistem uygulamaları dahil tüm kayıtlarda arar.
