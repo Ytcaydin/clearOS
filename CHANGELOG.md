@@ -1,5 +1,10 @@
 # Sürüm Geçmişi
 
+## 5.7.0
+- Yeni "Kayıp uygulamalar" ekranı: telefonda kaydı olup listede görünmeyen uygulamaları bulur (bu kullanıcı için kaldırılmış ama kaydı duran, devre dışı, askıya alınmış, arşivlenmiş, simgesi olmayan).
+- Arama kutusu sistem uygulamaları dahil tüm kayıtlarda arar.
+- Ultra Mod ile: diğer profillerdeki (Gizli Alan, iş profili, klon) kurulumlar gösterilir; "Geri getir" uygulamayı yeniden etkinleştirir; "Tamamen kaldır" kalan kaydı silerek yeni APK'nın kurulabilmesini sağlar.
+
 ## 5.6.0
 - Mesajlaşma medyası ekranı yenilendi: Video, Fotoğraf, Belge, Sesli mesaj, Ses, Görülen durumlar ve Çıkartma kartları dokunulabilir; dokununca o türün dosyaları büyükten küçüğe listelenir.
 - Tarih (1 ay+, 6 ay+, 1 yıl+) ve uygulama (WhatsApp, WhatsApp Business, Telegram) filtreleri.

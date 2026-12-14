@@ -52,7 +52,7 @@ public final class UltraAccess {
     private static Thread drain(java.io.InputStream in,StringBuffer into){
         Thread t=new Thread(()->{
             try(java.io.InputStream s=in){byte[] b=new byte[2048];int n;
-                while((n=s.read(b))!=-1) if(into.length()<8192)into.append(new String(b,0,n,java.nio.charset.StandardCharsets.UTF_8));}
+                while((n=s.read(b))!=-1) if(into.length()<262144)into.append(new String(b,0,n,java.nio.charset.StandardCharsets.UTF_8));}
             catch(Throwable ignored){}
         },"ultra-drain");t.setDaemon(true);t.start();return t;
     }
@@ -91,6 +91,24 @@ public final class UltraAccess {
      * from a worker thread. "archive" keeps the app's data and home-screen icon; tapping the icon
      * downloads it again from the store it came from.
      */
+    /**
+     * Read-only or restoring package commands for the "Kayıp uygulama" screen. Only pm / dumpsys
+     * with a validated package name; no free-form shell.
+     */
+    public Shell packageCommand(String tool,String... args) {
+        if(!approved())return new Shell(false,"Shizuku çalışmıyor veya izin yok");
+        if(!tool.equals("pm")&&!tool.equals("dumpsys"))return new Shell(false,"İzin verilmeyen komut");
+        for(String a:args)if(!a.matches("[A-Za-z0-9._-]+"))return new Shell(false,"Geçersiz argüman");
+        String[] cmd=new String[args.length+1];cmd[0]="/system/bin/"+tool;System.arraycopy(args,0,cmd,1,args.length);
+        try{
+            Run r=run(newProcessMethod(),cmd,30_000);
+            if(!r.started)return new Shell(false,r.error==null?"Başlatılamadı":describe(r.error));
+            if(r.timedOut)return new Shell(false,"Zaman aşımı");
+            String text=r.text();
+            return new Shell(r.code==0&&!text.toLowerCase(java.util.Locale.ROOT).contains("failure")
+                    &&!text.toLowerCase(java.util.Locale.ROOT).contains("exception"),text.isEmpty()?"kod "+r.code:text);
+        }catch(Throwable e){return new Shell(false,describe(e));}
+    }
     public Shell removePackage(String packageName,boolean archive) {
         if(!approved())return new Shell(false,"Shizuku çalışmıyor veya izin yok");
         if(!AppInsights.validPackage(packageName))return new Shell(false,"Geçersiz paket adı");
