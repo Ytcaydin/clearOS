@@ -256,7 +256,7 @@ public final class UnusedAppsActivity extends Activity {
         Set<String> keep=AppInsights.protectedPackages(this);
         io.execute(()->{
             int ok=0;long freed=0;List<String> fails=new ArrayList<>();Set<String> gone=new HashSet<>();
-            List<Leftovers.Found> traces=new ArrayList<>();
+            List<Leftovers.Found> traces=new ArrayList<>();List<String> names=new ArrayList<>();
             for(int i=0;i<list.size();i++){
                 AppInsights.App a=list.get(i);int n=i+1;
                 runOnUiThread(()->status[0].setText(n+" / "+list.size()+"\n"+a.name));
@@ -267,12 +267,12 @@ public final class UnusedAppsActivity extends Activity {
                 Leftovers.Found trace=archive?null:Leftovers.collect(this,a.packageName,a.name);
                 UltraAccess.Shell r=access.removePackage(a.packageName,archive);
                 boolean removed=archive?r.ok:!installed(a.packageName);
-                if(removed){ok++;gone.add(a.packageName);freed+=Math.max(0,archive?a.appBytes:a.storage);if(trace!=null)traces.add(trace);}
+                if(removed){ok++;gone.add(a.packageName);names.add(a.name);freed+=Math.max(0,archive?a.appBytes:a.storage);if(trace!=null)traces.add(trace);}
                 else fails.add(a.name+": "+r.text.replace('\n',' '));
             }
             int done=ok;long space=freed;
             ActionLog.add(this,archive?"Uygulama arşivleme":"Uygulama kaldırma",done+" uygulama · "+ModernUi.bytes(space)
-                    +(fails.isEmpty()?"":" · "+fails.size()+" başarısız"));
+                    +(fails.isEmpty()?"":" · "+fails.size()+" başarısız")+(names.isEmpty()?"":" · "+String.join(", ",names)));
             runOnUiThread(()->{
                 busy=false;
                 try{if(progress.isShowing())progress.dismiss();}catch(RuntimeException ignored){}
@@ -328,7 +328,9 @@ public final class UnusedAppsActivity extends Activity {
         busy=false;long freed=0;Set<String> gone=new HashSet<>();
         for(AppInsights.App a:queueDone){freed+=Math.max(0,a.storage);gone.add(a.packageName);}
         selected.removeAll(gone);
-        ActionLog.add(this,"Uygulama kaldırma",queueDone.size()+" / "+queueTotal+" · "+ModernUi.bytes(freed));
+        List<String> names=new ArrayList<>();for(AppInsights.App a:queueDone)names.add(a.name);
+        ActionLog.add(this,"Uygulama kaldırma",queueDone.size()+" / "+queueTotal+" · "+ModernUi.bytes(freed)
+                +(names.isEmpty()?"":" · "+String.join(", ",names)));
         List<Leftovers.Found> traces=new ArrayList<>();
         for(AppInsights.App a:queueDone){Leftovers.Found t=queueTraces.get(a.packageName);if(t!=null)traces.add(t);}
         queueTraces.clear();

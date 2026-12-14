@@ -1,5 +1,11 @@
 # Sürüm Geçmişi
 
+## 5.9.0
+- Kayıp uygulamalar: sistem bileşenleri (ör. Özel Alan, Google/Nothing servisleri) artık yanlışlıkla "kayıp" görünmez; yalnızca senin kurduğun uygulamalar listelenir. Sistem kayıtları aramayla bulunabilir.
+- "ClearOS ile açılan alan": işlem günlüğünün başında ve ana ekranda toplam. Mevcut geçmişten hesaplanır; geçmişi temizlemek toplamı sıfırlamaz.
+- Uygulama kaldırma kayıtlarında kaldırılan uygulamaların adları yazar.
+- "Kullanılmayan uygulamalar" için ayrı kum saati simgesi.
+
 ## 5.8.0
 - İz bırakmadan kaldırma: ClearOS ile kaldırılan her uygulamanın geride kalanları kaldırmadan hemen önce tespit edilir ve kaldırma sonrası tek ekranda sunulur:
   - uygulama klasörleri (Android/media/<paket>, depolama kökü ve Documents/Download/Pictures/Movies/Music/DCIM altında uygulama adıyla açılmış klasörler) – varsayılan seçili;

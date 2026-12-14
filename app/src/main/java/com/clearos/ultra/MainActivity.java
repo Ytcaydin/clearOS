@@ -86,7 +86,7 @@ public final class MainActivity extends Activity {
         LinearLayout header=ModernUi.column(this);
         header.setPadding(ModernUi.dp(this,22),ModernUi.dp(this,20),ModernUi.dp(this,22),ModernUi.dp(this,16));
         title=ModernUi.pageTitle(this,"ClearOS");header.addView(title);
-        header.addView(ModernUi.label(this,"V5.8 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
+        header.addView(ModernUi.label(this,"V5.9 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
         root.addView(header);
         scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);
         content=ModernUi.column(this);content.setPadding(ModernUi.dp(this,18),0,ModernUi.dp(this,18),ModernUi.dp(this,24));
@@ -140,7 +140,8 @@ public final class MainActivity extends Activity {
         LinearLayout box=ModernUi.card(this);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
         if(row.getChildCount()>0)p.leftMargin=ModernUi.dp(this,10);
         row.addView(box,p);box.addView(ModernUi.label(this,label,10,ModernUi.MUTED));
-        box.addView(ModernUi.text(this,number,22,ModernUi.TEXT,true),ModernUi.space(this,-1,-2,10));
+        TextView value=ModernUi.text(this,number,19,ModernUi.TEXT,true);value.setSingleLine(true);
+        box.addView(value,ModernUi.space(this,-1,-2,10));
     }
     private void home() {
         long[] s=storage();long used=s[1],total=s[0];
@@ -188,6 +189,7 @@ public final class MainActivity extends Activity {
         LinearLayout counters=ModernUi.row(this);
         statBox(counters,quarantinedBytes<0?"…":ModernUi.bytes(quarantinedBytes),"Karantina");
         statBox(counters,ModernUi.bytes(s[2]),"Boş alan");
+        statBox(counters,ModernUi.bytes(ActionLog.freedTotal(this)),"Açılan alan");
         add(counters,22);
         if(scanning){
             LinearLayout live=ModernUi.card(this);
@@ -231,7 +233,7 @@ public final class MainActivity extends Activity {
         String unusedDetail=unusedCount<0?"Uzun süredir açılmayan uygulamaları bul"
                 :unusedCount==0?"Şu an uzun süredir açılmayan uygulama yok"
                 :unusedCount+" uygulama · "+ModernUi.bytes(unused.getLong("bytes",0));
-        add(ModernUi.actionCard(this,"▦","Kullanılmayan uygulamalar",unusedDetail,
+        add(ModernUi.actionCard(this,"⌛","Kullanılmayan uygulamalar",unusedDetail,
                 ()->startActivity(new Intent(this,UnusedAppsActivity.class))),0);
         add(ModernUi.actionCard(this,"♻","Karantina", "Geri yükle veya kalıcı sil",
                 ()->startActivity(new Intent(this,QuarantineActivity.class))),0);
@@ -612,7 +614,7 @@ public final class MainActivity extends Activity {
                 ()->startActivity(new Intent(this,QuarantineActivity.class))),15);
         add(ModernUi.actionCard(this,"⚡","Ultra Mod kurulumu","Shizuku durum kontrolü ve önbellek yönetimi",
                 ()->startActivity(new Intent(this,DeviceToolsActivity.class).putExtra("section","ultra"))),9);
-        add(ModernUi.actionCard(this,"▦","Kullanılmayan uygulamalar","Aylardır açılmayanları kaldır veya arşivle",
+        add(ModernUi.actionCard(this,"⌛","Kullanılmayan uygulamalar","Aylardır açılmayanları kaldır veya arşivle",
                 ()->startActivity(new Intent(this,UnusedAppsActivity.class))),9);
         add(ModernUi.actionCard(this,"⌕","Kayıp uygulamalar","Telefonda olup listede görünmeyenleri bul ve geri getir",
                 ()->startActivity(new Intent(this,HiddenAppsActivity.class))),9);

@@ -101,6 +101,7 @@ public final class DeviceToolsActivity extends Activity {
             String report=ok?"Android önbellek daraltmayı tamamladı.\n"+duration+"\n"+freedText(before,freeBytes())
                     :clean.contains("zaman aşımı")?clean+"\n\n"+freedText(before,freeBytes()):clean;
             ActionLog.add(this,"ADB önbellek",report.replace('\n',' '));
+            if(ok&&before>=0&&freeBytes()>before)ActionLog.addFreed(this,freeBytes()-before);
             if(ok){long after=freeBytes();getSharedPreferences("device",0).edit()
                     .putLong("last_trim_when",System.currentTimeMillis())
                     .putLong("last_trim_freed",before>=0&&after>before?after-before:0).apply();}
@@ -128,7 +129,7 @@ public final class DeviceToolsActivity extends Activity {
     }
     private void apps(){
         add(ModernUi.section(this,"Uygulama envanteri","Sistem uygulamaları silinmez; kaldırma sistem ayarlarında yapılır."),2);
-        add(ModernUi.actionCard(this,"▦","Kullanılmayan uygulamalar","Aylardır açılmayanları toplu kaldır veya arşivle",
+        add(ModernUi.actionCard(this,"⌛","Kullanılmayan uygulamalar","Aylardır açılmayanları toplu kaldır veya arşivle",
                 ()->startActivity(new Intent(this,UnusedAppsActivity.class))),12);
         add(ModernUi.actionCard(this,"⌕","Kayıp uygulamalar","Kaldırılmış ama kaydı duran, devre dışı, arşivlenmiş",
                 ()->startActivity(new Intent(this,HiddenAppsActivity.class))),8);

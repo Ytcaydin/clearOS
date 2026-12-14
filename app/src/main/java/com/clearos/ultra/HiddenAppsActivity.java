@@ -139,8 +139,11 @@ public final class HiddenAppsActivity extends Activity {
         }
         List<Pkg> problems=new ArrayList<>(),iconless=new ArrayList<>();
         for(Pkg k:all){
-            if(k.problem()&&(!k.system||k.notInstalled||k.archived))problems.add(k);
-            else if(!k.system&&k.noLauncher&&!k.problem())iconless.add(k);
+            // Phone makers ship many system parts "not installed" for the main profile (e.g. Private Space):
+            // only apps you installed yourself count as lost. System ones are still found by search.
+            if(k.system||platformPart(k.pkg))continue;
+            if(k.problem())problems.add(k);
+            else if(k.noLauncher)iconless.add(k);
         }
         add(ModernUi.section(this,problems.isEmpty()?"Kayıp uygulama yok":problems.size()+" kayıp uygulama",
                 "Kaldırılmış ama kaydı duran, devre dışı, askıda veya arşivlenmiş"),2);
@@ -154,6 +157,12 @@ public final class HiddenAppsActivity extends Activity {
             add(ModernUi.muted(this,"Ultra Mod (Shizuku) bağlanırsa uygulamalar buradan geri getirilebilir ve diğer profillerdeki (Gizli Alan, iş profili) kurulumlar da görünür.",11),18);
     }
 
+    /** Google / Android / phone-maker components delivered through the store: not user apps. */
+    private static boolean platformPart(String p){
+        return p.startsWith("com.google.android.")||p.startsWith("com.android.")||p.startsWith("android.")
+                ||p.startsWith("com.nothing.")||p.startsWith("com.qualcomm.")||p.startsWith("com.mediatek.")
+                ||p.startsWith("vendor.")||p.equals("com.google.ar.core");
+    }
     private View row(Pkg k){
         LinearLayout row=ModernUi.row(this);row.setBackground(ModernUi.outlined(this,ModernUi.PANEL,16));
         int pad=ModernUi.dp(this,10);row.setPadding(pad,pad,pad,pad);
@@ -231,7 +240,7 @@ public final class HiddenAppsActivity extends Activity {
             if(k.suspended){UltraAccess.Shell r=access.packageCommand("pm","unsuspend","--user","0",k.pkg);
                 ok&=r.ok;log.append("unsuspend: ").append(r.text).append('\n');}
             boolean done=ok;
-            ActionLog.add(this,"Uygulama geri getirme",k.pkg+" · "+(done?"başarılı":"başarısız"));
+            ActionLog.add(this,"Uygulama geri getirme",k.name+" ("+k.pkg+") · "+(done?"başarılı":"başarısız"));
             runOnUiThread(()->{
                 try{wait.dismiss();}catch(RuntimeException ignored){}
                 if(isDestroyed())return;
@@ -265,7 +274,7 @@ public final class HiddenAppsActivity extends Activity {
             try{getPackageManager().getPackageInfo(k.pkg,PackageManager.MATCH_UNINSTALLED_PACKAGES);gone=false;}
             catch(PackageManager.NameNotFoundException e){gone=true;}
             boolean ok=gone;
-            ActionLog.add(this,"Uygulama kaydı kaldırma",k.pkg+" · "+(ok?"başarılı":r.text));
+            ActionLog.add(this,"Uygulama kaydı kaldırma",k.name+" ("+k.pkg+") · "+(ok?"başarılı":r.text));
             runOnUiThread(()->{
                 if(isDestroyed())return;
                 if(ok){Leftovers.offer(this,java.util.Collections.singletonList(trace),access,()->{

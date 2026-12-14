@@ -247,6 +247,10 @@ public final class ModernUi {
                     h.moveTo(4,7.5f);h.lineTo(12,12);h.lineTo(20,7.5f);h.moveTo(12,12);h.lineTo(12,21);break;
                 case "◉": // phone
                     h.addRoundRect(6,2,18,22,3,3,Path.Direction.CW);h.moveTo(10,18);h.lineTo(14,18);break;
+                case "⌛": // hourglass: idle apps
+                    h.moveTo(6,3);h.lineTo(18,3);h.moveTo(6,21);h.lineTo(18,21);
+                    h.moveTo(7,3);h.lineTo(7,7);h.lineTo(12,12);h.lineTo(7,17);h.lineTo(7,21);
+                    h.moveTo(17,3);h.lineTo(17,7);h.lineTo(12,12);h.lineTo(17,17);h.lineTo(17,21);break;
                 case "◷": // clock
                     canvas.drawCircle(12,12,9,p);h.moveTo(12,7);h.lineTo(12,12);h.lineTo(15.5f,14);break;
                 case "⚡": // bolt
