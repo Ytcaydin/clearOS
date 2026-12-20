@@ -109,7 +109,7 @@ public final class StripShareActivity extends Activity {
             while((n=in.read(b))>0){total+=n;if(total>200L*1024*1024)throw new java.io.IOException("Çok büyük");o.write(b,0,n);}
         }
         Clean out=new Clean();
-        try{out.hadGps=new ExifInterface(raw.getPath()).getLatLong()!=null;}catch(Exception ignored){}
+        try{out.hadGps=hasGps(raw);}catch(Exception ignored){}
         if(writable){
             if(!lower.matches(".*\\.(jpe?g|png|webp)$"))name=name+(mime.equals("image/png")?".png":mime.equals("image/webp")?".webp":".jpg");
             File f=unique(dir,name);
@@ -118,7 +118,7 @@ public final class StripShareActivity extends Activity {
                 ExifInterface e=new ExifInterface(f.getPath());
                 for(String t:TAGS)e.setAttribute(t,null);
                 e.saveAttributes();
-                if(new ExifInterface(f.getPath()).getLatLong()!=null)throw new java.io.IOException("Konum silinemedi");
+                if(hasGps(f))throw new java.io.IOException("Konum silinemedi");
                 out.file=f;
             }catch(Exception ex){out.file=reencode(f,dir,name);} // format not writable here: fall back
         } else out.file=reencode(raw,dir,name);
@@ -131,6 +131,9 @@ public final class StripShareActivity extends Activity {
         int dot=name.lastIndexOf('.');File f=unique(dir,(dot>0?name.substring(0,dot):name)+".jpg");
         try(OutputStream o=new FileOutputStream(f)){b.compress(Bitmap.CompressFormat.JPEG,92,o);}finally{b.recycle();}
         return f;
+    }
+    private static boolean hasGps(File f) throws java.io.IOException {
+        return new ExifInterface(f.getPath()).getLatLong(new float[2]);
     }
     private static File unique(File dir,String name){
         File f=new File(dir,name);int i=2;int dot=name.lastIndexOf('.');
