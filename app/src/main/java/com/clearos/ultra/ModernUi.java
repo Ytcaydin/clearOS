@@ -251,6 +251,18 @@ public final class ModernUi {
                     h.moveTo(6,3);h.lineTo(18,3);h.moveTo(6,21);h.lineTo(18,21);
                     h.moveTo(7,3);h.lineTo(7,7);h.lineTo(12,12);h.lineTo(7,17);h.lineTo(7,21);
                     h.moveTo(17,3);h.lineTo(17,7);h.lineTo(12,12);h.lineTo(17,17);h.lineTo(17,21);break;
+                case "⛨": // shield: security check
+                    h.moveTo(12,3);h.lineTo(20,6);h.lineTo(20,11);h.cubicTo(20,16,16.5f,19.5f,12,21);
+                    h.cubicTo(7.5f,19.5f,4,16,4,11);h.lineTo(4,6);h.close();
+                    h.moveTo(8.5f,12);h.lineTo(11,14.5f);h.lineTo(15.5f,9.5f);break;
+                case "◍": // globe: internet
+                    canvas.drawCircle(12,12,9,p);h.addOval(8,3,16,21,Path.Direction.CW);h.moveTo(3,12);h.lineTo(21,12);break;
+                case "▮": // battery
+                    h.addRoundRect(3,7,19,17,2,2,Path.Direction.CW);h.moveTo(21,10.5f);h.lineTo(21,13.5f);
+                    h.moveTo(6.5f,10.5f);h.lineTo(6.5f,13.5f);h.moveTo(9.5f,10.5f);h.lineTo(9.5f,13.5f);break;
+                case "⚿": // padlock: vault
+                    h.addRoundRect(5,11,19,21,2,2,Path.Direction.CW);h.moveTo(8,11);h.lineTo(8,8);
+                    h.arcTo(8,4,16,12,180,180,false);h.lineTo(16,11);h.moveTo(12,15);h.lineTo(12,17);break;
                 case "◷": // clock
                     canvas.drawCircle(12,12,9,p);h.moveTo(12,7);h.lineTo(12,12);h.lineTo(15.5f,14);break;
                 case "⚡": // bolt

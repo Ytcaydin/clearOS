@@ -55,7 +55,8 @@ public final class MainActivity extends Activity {
     private volatile long quarantineOldest=0;
     private final AtomicBoolean statsRunning=new AtomicBoolean(false);
 
-    @Override public void onCreate(Bundle state) {super.onCreate(state); buildShell();render();}
+    @Override public void onCreate(Bundle state) {super.onCreate(state); buildShell();render();
+        try{InstallWatchService.ensure(this);}catch(Exception ignored){}}
     @Override public void onResume() {super.onResume();if(root!=null){render();refreshQuarantineStats();}}
     @Override public void onDestroy() {cancel.set(true);generation++;io.shutdownNow();stats.shutdownNow();super.onDestroy();}
 
@@ -86,7 +87,7 @@ public final class MainActivity extends Activity {
         LinearLayout header=ModernUi.column(this);
         header.setPadding(ModernUi.dp(this,22),ModernUi.dp(this,20),ModernUi.dp(this,22),ModernUi.dp(this,16));
         title=ModernUi.pageTitle(this,"ClearOS");header.addView(title);
-        header.addView(ModernUi.label(this,"V5.9 · Çevrimdışı · Güvenli temizlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
+        header.addView(ModernUi.label(this,"V6.0 · Çevrimdışı · Temizlik ve güvenlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
         root.addView(header);
         scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);
         content=ModernUi.column(this);content.setPadding(ModernUi.dp(this,18),0,ModernUi.dp(this,18),ModernUi.dp(this,24));
@@ -609,7 +610,17 @@ public final class MainActivity extends Activity {
                 ()->startActivity(new Intent(this,DeviceToolsActivity.class).putExtra("section","apps"))),16);
     }
     private void tools() {
-        section("Yönetim araçları","Önce güvenlik, sonra depolama tasarrufu",7);
+        section("Güvenlik ve gizlilik","Telefonda kalır · hiçbir veri gönderilmez",7);
+        add(ModernUi.actionCard(this,"⛨","Güvenlik kontrolü","İzinler, özel erişimler, mağaza dışı kurulumlar, izleyiciler",
+                ()->startActivity(new Intent(this,SecurityActivity.class))),15);
+        add(ModernUi.actionCard(this,"◍","İnternet engelleme",
+                Firewall.enabled(this)?Firewall.blocked(this).size()+" uygulamanın interneti kesik":"Seçtiğin uygulamaların internetini kes",
+                ()->startActivity(new Intent(this,FirewallActivity.class))),9);
+        add(ModernUi.actionCard(this,"▮","Pil ve veri kullanımı","Uygulama başına internet, pil ve ekran süresi",
+                ()->startActivity(new Intent(this,AppImpactActivity.class))),9);
+        add(ModernUi.actionCard(this,"⚿","Fotoğraf kasası","Şifreli, parmak iziyle açılır, galeride görünmez",
+                ()->startActivity(new Intent(this,VaultActivity.class))),9);
+        section("Yönetim araçları","Önce güvenlik, sonra depolama tasarrufu",24);
         add(ModernUi.actionCard(this,"♻","Karantina & kurtarma","Toplu seçim, geri yükleme, kalıcı silme",
                 ()->startActivity(new Intent(this,QuarantineActivity.class))),15);
         add(ModernUi.actionCard(this,"⚡","Ultra Mod kurulumu","Shizuku durum kontrolü ve önbellek yönetimi",

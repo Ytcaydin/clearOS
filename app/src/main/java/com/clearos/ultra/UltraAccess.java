@@ -49,10 +49,10 @@ public final class UltraAccess {
         String text(){String o=out.toString().trim(),e=err.toString().trim();
             return (o+(o.isEmpty()||e.isEmpty()?"":"\n")+e).trim();}
     }
-    private static Thread drain(java.io.InputStream in,StringBuffer into){
+    private static Thread drain(java.io.InputStream in,StringBuffer into,int cap){
         Thread t=new Thread(()->{
-            try(java.io.InputStream s=in){byte[] b=new byte[2048];int n;
-                while((n=s.read(b))!=-1) if(into.length()<262144)into.append(new String(b,0,n,java.nio.charset.StandardCharsets.UTF_8));}
+            try(java.io.InputStream s=in){byte[] b=new byte[8192];int n;
+                while((n=s.read(b))!=-1) if(into.length()<cap)into.append(new String(b,0,n,java.nio.charset.StandardCharsets.UTF_8));}
             catch(Throwable ignored){}
         },"ultra-drain");t.setDaemon(true);t.start();return t;
     }
@@ -61,11 +61,14 @@ public final class UltraAccess {
      * on their own threads and stdin is closed at once so nothing can wait on it.
      */
     private static Run run(java.lang.reflect.Method newProcess,String[] command,long timeoutMs){
+        return run(newProcess,command,timeoutMs,262144);
+    }
+    private static Run run(java.lang.reflect.Method newProcess,String[] command,long timeoutMs,int cap){
         Run r=new Run();java.lang.Process p;
         try{p=(java.lang.Process)newProcess.invoke(null,command,null,null);r.started=true;}
         catch(Throwable e){r.error=e instanceof java.lang.reflect.InvocationTargetException&&e.getCause()!=null?e.getCause():e;return r;}
         try{p.getOutputStream().close();}catch(Throwable ignored){}
-        Thread out=drain(p.getInputStream(),r.out),err=drain(p.getErrorStream(),r.err);
+        Thread out=drain(p.getInputStream(),r.out,cap),err=drain(p.getErrorStream(),r.err,65536);
         Thread waiter=new Thread(()->{try{r.code=p.waitFor();}catch(Throwable e){r.error=e;}},"ultra-wait");
         waiter.setDaemon(true);waiter.start();
         try{waiter.join(timeoutMs);}catch(InterruptedException e){Thread.currentThread().interrupt();}
@@ -97,7 +100,7 @@ public final class UltraAccess {
      */
     public Shell packageCommand(String tool,String... args) {
         if(!approved())return new Shell(false,"Shizuku çalışmıyor veya izin yok");
-        if(!tool.equals("pm")&&!tool.equals("dumpsys")&&!tool.equals("bmgr"))return new Shell(false,"İzin verilmeyen komut");
+        if(!tool.equals("pm")&&!tool.equals("dumpsys")&&!tool.equals("bmgr")&&!tool.equals("appops"))return new Shell(false,"İzin verilmeyen komut");
         for(String a:args)if(!a.matches("[A-Za-z0-9._/-]+")||a.contains(".."))return new Shell(false,"Geçersiz argüman");
         String[] cmd=new String[args.length+1];cmd[0]="/system/bin/"+tool;System.arraycopy(args,0,cmd,1,args.length);
         try{
@@ -107,6 +110,19 @@ public final class UltraAccess {
             String text=r.text();
             return new Shell(r.code==0&&!text.toLowerCase(java.util.Locale.ROOT).contains("failure")
                     &&!text.toLowerCase(java.util.Locale.ROOT).contains("exception"),text.isEmpty()?"kod "+r.code:text);
+        }catch(Throwable e){return new Shell(false,describe(e));}
+    }
+    /**
+     * Battery use since the last full charge (dumpsys batterystats). The dump is several MB on a
+     * busy phone, so it gets its own large buffer. Read-only.
+     */
+    public Shell batteryStats() {
+        if(!approved())return new Shell(false,"Shizuku çalışmıyor veya izin yok");
+        try{
+            Run r=run(newProcessMethod(),new String[]{"/system/bin/dumpsys","batterystats","--charged"},60_000,8*1024*1024);
+            if(!r.started)return new Shell(false,r.error==null?"Başlatılamadı":describe(r.error));
+            if(r.timedOut)return new Shell(false,"Zaman aşımı");
+            return new Shell(r.code==0,r.out.toString());
         }catch(Throwable e){return new Shell(false,describe(e));}
     }
     public Shell removePackage(String packageName,boolean archive) {

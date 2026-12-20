@@ -1,5 +1,16 @@
 # Sürüm Geçmişi
 
+## 6.0.0
+- Yeni "Güvenlik ve gizlilik" bölümü (Araçlar sekmesi). Hepsi telefonda çalışır; ClearOS hâlâ internet izni istemez.
+- Güvenlik kontrolü: her uygulamanın verilmiş hassas izinleri (SMS, arama kayıtları, konum, mikrofon, kamera, kişiler…), erişilebilirlik / bildirim okuma / cihaz yöneticisi yetkileri, kurulum kaynağı ve aylardır açılmadığı halde tuttuğu izinler; risk puanına göre sıralı, filtrelenebilir.
+- Uygulama güvenliği ekranı: Ultra Mod ile izinleri tek dokunuşla geri alma; arka planda çalışma, panoyu okuma, üstte gösterme, uygulama yükleme, tüm dosyalara erişim gibi özel yetkileri açıp kapama. Ultra Mod yoksa ilgili sistem ayarı açılır.
+- İzleyici taraması: uygulama dosyalarının içindeki 50 bilinen reklam, analitik, çökme raporu ve pazarlama kütüphanesini (AdMob, Firebase Analytics, Facebook, AppsFlyer, Unity Ads, Insider, Netmera…) bulur. Sonuçlar sürüme göre önbelleğe alınır.
+- Virüs kontrolü: uygulama dosyasının SHA-256 parmak izi telefonda hesaplanır ve VirusTotal sonucu tarayıcıda açılır; dosyanın kendisi gönderilmez.
+- Yeni kurulum takibi: saatte bir yeni kurulan uygulamalar incelenir; mağaza dışı kurulum, erişilebilirlik hizmeti, izleyici ve hassas izinler bildirimle özetlenir. Ayarlanabilir.
+- İnternet engelleme: seçilen uygulamaların interneti telefon içinde çalışan yerel bir VPN ile kesilir; diğer uygulamalar etkilenmez. Telefon yeniden başlayınca geri açılır ("Her zaman açık VPN" önerilir).
+- Pil ve veri kullanımı: 24 saat / 7 gün / 30 gün için uygulama başına mobil veri, Wi-Fi, arka plan payı ve ekran süresi; Ultra Mod ile son tam şarjdan beri pil tüketimi (mAh).
+- Fotoğraf kasası: seçilen fotoğraflar AES-256 ile şifrelenip ClearOS'un özel klasörüne taşınır; parmak izi veya ekran kilidiyle açılır, ekran görüntüsü alınamaz. İstenirse galerideki orijinaller silinir; tek tek veya toplu geri yüklenebilir.
+
 ## 5.9.0
 - Kayıp uygulamalar: sistem bileşenleri (ör. Özel Alan, Google/Nothing servisleri) artık yanlışlıkla "kayıp" görünmez; yalnızca senin kurduğun uygulamalar listelenir. Sistem kayıtları aramayla bulunabilir.
 - "ClearOS ile açılan alan": işlem günlüğünün başında ve ana ekranda toplam. Mevcut geçmişten hesaplanır; geçmişi temizlemek toplamı sıfırlamaz.

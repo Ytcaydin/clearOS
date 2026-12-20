@@ -56,7 +56,8 @@ public final class AppInsights {
                 Process.myUid(),c.getPackageName())==AppOpsManager.MODE_ALLOWED;
     }
 
-    private static Map<String,Long> lastUse(Context context) {
+    /** Last use per package inside the usage history window (empty without usage access). */
+    public static Map<String,Long> lastUse(Context context) {
         Map<String,Long> activity=new HashMap<>();
         UsageStatsManager us=(UsageStatsManager)context.getSystemService(Context.USAGE_STATS_SERVICE);
         if(us==null)return activity;

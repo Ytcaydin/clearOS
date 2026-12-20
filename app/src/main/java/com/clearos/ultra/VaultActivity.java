@@ -1,0 +1,296 @@
+package com.clearos.ultra;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
+import android.app.PendingIntent;
+import android.content.ClipData;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Insets;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.provider.MediaStore;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
+import android.security.keystore.UserNotAuthenticatedException;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.text.DateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Fingerprint / screen-lock protected photo vault. Locks again whenever the screen is left. */
+public final class VaultActivity extends Activity {
+    private static final int REQ_PICK=6301,REQ_DELETE=6302;
+    private static final int AUTH=BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+    private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private LinearLayout content;
+    private boolean unlocked,stayUnlocked,busy;
+    private List<Vault.Item> items=new ArrayList<>();
+    private final List<Uri> toDelete=new ArrayList<>();
+
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE); // no screenshots, blank in recents
+        LinearLayout root=ModernUi.column(this);root.setBackgroundColor(ModernUi.BG);
+        root.setOnApplyWindowInsetsListener((v,w)->{Insets b=w.getInsets(WindowInsets.Type.systemBars());
+            root.setPadding(ModernUi.dp(this,18)+b.left,ModernUi.dp(this,18)+b.top,ModernUi.dp(this,18)+b.right,b.bottom);return w;});
+        root.addView(ModernUi.header(this,"Fotoğraf kasası","Şifreli · parmak izi veya ekran kilidiyle açılır · galeride görünmez"));
+        ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        content=ModernUi.column(this);content.setPadding(0,ModernUi.dp(this,14),0,ModernUi.dp(this,25));scroll.addView(content);
+        setContentView(root);
+    }
+    @Override protected void onResume(){super.onResume();
+        if(!unlocked){lockedView();if(!busy)authenticate(this::load);}}
+    @Override protected void onStop(){super.onStop();
+        if(!stayUnlocked&&!isChangingConfigurations()){unlocked=false;items=new ArrayList<>();content.removeAllViews();}}
+    @Override protected void onDestroy(){io.shutdownNow();super.onDestroy();}
+    private void add(View v,int top){content.addView(v,ModernUi.space(this,-1,-2,top));}
+
+    private void lockedView(){
+        content.removeAllViews();
+        add(ModernUi.section(this,"Kasa kilitli",Vault.count(this)+" fotoğraf"),4);
+        Button open=ModernUi.button(this,"Kilidi aç",true);open.setOnClickListener(v->authenticate(this::load));add(open,16);
+        add(ModernUi.muted(this,"Önemli: kasa yalnızca bu telefonda ve ClearOS'un içinde durur. ClearOS'u kaldırırsan veya "
+                +"telefonun ekran kilidini (PIN/desen/parola) tamamen kapatırsan kasadaki fotoğraflar kalıcı olarak açılamaz hale gelir. "
+                +"Önce \"Tümünü geri yükle\" ile galeriye çıkar.",11),18);
+    }
+
+    private void authenticate(Runnable after){
+        BiometricManager bm=getSystemService(BiometricManager.class);
+        if(bm==null||bm.canAuthenticate(AUTH)!=BiometricManager.BIOMETRIC_SUCCESS){
+            message("Ekran kilidi gerekli","Kasa için telefonda PIN, desen veya parola ile ekran kilidi açık olmalı.");return;}
+        busy=true;
+        new BiometricPrompt.Builder(this).setTitle("Fotoğraf kasası").setSubtitle("Kilidi açmak için doğrula")
+                .setAllowedAuthenticators(AUTH).build()
+                .authenticate(new CancellationSignal(),getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
+                    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r){
+                        busy=false;unlocked=true;after.run();}
+                    @Override public void onAuthenticationError(int code,CharSequence msg){busy=false;}
+                });
+    }
+
+    /** Runs a vault operation; if the 5-minute key window expired, asks again and retries once. */
+    private interface Job{void run() throws Exception;}
+    private void guarded(Job job,Runnable onDone){
+        io.execute(()->{
+            Exception err=null;
+            try{job.run();}catch(Exception e){err=e;}
+            Exception e=err;
+            runOnUiThread(()->{
+                if(isDestroyed())return;
+                if(e==null){onDone.run();return;}
+                Throwable root=e;while(root.getCause()!=null&&root.getCause()!=root)root=root.getCause();
+                if(e instanceof UserNotAuthenticatedException||root instanceof UserNotAuthenticatedException){
+                    authenticate(()->guarded(job,onDone));return;}
+                if(e instanceof KeyPermanentlyInvalidatedException||root instanceof KeyPermanentlyInvalidatedException){
+                    message("Kasa açılamıyor","Telefonun ekran kilidi kaldırıldığı için kasa anahtarı geçersiz oldu. "
+                            +"Bu durumda fotoğraflar kurtarılamaz.");return;}
+                message("İşlem yapılamadı",e.getClass().getSimpleName()+(e.getMessage()==null?"":": "+e.getMessage()));
+                onDone.run();
+            });
+        });
+    }
+
+    private void load(){
+        content.removeAllViews();add(ModernUi.muted(this,"Kasa açılıyor…",13),8);
+        @SuppressWarnings("unchecked") List<Vault.Item>[] box=new List[1];
+        guarded(()->{Vault.prepare();box[0]=Vault.list(this);},()->{if(box[0]!=null)items=box[0];render();});
+    }
+
+    private void render(){
+        if(!unlocked)return;
+        content.removeAllViews();
+        long total=0;for(Vault.Item i:items)total+=i.size;
+        add(ModernUi.label(this,"Kasada",10,ModernUi.MUTED),0);
+        add(ModernUi.figure(this,String.valueOf(items.size()),40,ModernUi.TEXT),4);
+        add(ModernUi.muted(this,"fotoğraf · "+ModernUi.bytes(total),13),4);
+        LinearLayout acts=ModernUi.row(this);
+        Button addB=ModernUi.button(this,"Fotoğraf ekle",true),lock=ModernUi.button(this,"Kilitle",false);
+        acts.addView(addB,new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);lp.leftMargin=ModernUi.dp(this,8);
+        acts.addView(lock,lp);add(acts,16);
+        addB.setOnClickListener(v->pick());
+        lock.setOnClickListener(v->{unlocked=false;items=new ArrayList<>();lockedView();});
+
+        int cols=3,gap=ModernUi.dp(this,6);
+        int width=getResources().getDisplayMetrics().widthPixels-ModernUi.dp(this,36);
+        int cell=(width-gap*(cols-1))/cols;
+        LinearLayout row=null;
+        for(int i=0;i<items.size();i++){
+            if(i%cols==0){row=ModernUi.row(this);add(row,i==0?18:6);}
+            Vault.Item it=items.get(i);
+            ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            if(it.thumb!=null)iv.setImageBitmap(it.thumb);
+            iv.setBackground(ModernUi.shape(this,ModernUi.PANEL2,6));iv.setClipToOutline(true);
+            iv.setContentDescription(it.name);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(cell,cell);if(i%cols!=0)p.leftMargin=gap;
+            row.addView(iv,p);
+            iv.setOnClickListener(v->view(it));
+        }
+        if(items.isEmpty())add(ModernUi.muted(this,"Kasa boş. \"Fotoğraf ekle\" ile seçtiğin fotoğraflar şifrelenip buraya taşınır; "
+                +"istersen galerideki orijinalleri sileriz.",12),18);
+        else{
+            Button all=ModernUi.button(this,"Tümünü geri yükle",false);all.setOnClickListener(v->restoreAll());add(all,20);
+        }
+        add(ModernUi.muted(this,"Kasa telefonun içindeki ClearOS klasöründe şifreli durur; ekran görüntüsü alınamaz. "
+                +"ClearOS'u kaldırmadan veya ekran kilidini kapatmadan önce fotoğrafları geri yükle.",11),14);
+    }
+
+    private void pick(){
+        stayUnlocked=true;
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+        try{startActivityForResult(i,REQ_PICK);}catch(Exception e){stayUnlocked=false;message("Açılamadı",e.toString());}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        stayUnlocked=false;
+        if(request==REQ_DELETE){
+            if(result==RESULT_OK)ActionLog.add(this,"Fotoğraf kasası",toDelete.size()+" orijinal galeriden silindi");
+            toDelete.clear();return;
+        }
+        if(request!=REQ_PICK||result!=RESULT_OK||data==null)return;
+        List<Uri> uris=new ArrayList<>();
+        ClipData clip=data.getClipData();
+        if(clip!=null)for(int k=0;k<clip.getItemCount();k++)uris.add(clip.getItemAt(k).getUri());
+        else if(data.getData()!=null)uris.add(data.getData());
+        if(!uris.isEmpty())importAll(uris);
+    }
+
+    private void importAll(List<Uri> uris){
+        TextView[] status=new TextView[1];
+        AlertDialog progress=ModernUi.progressDialog(this,"Kasaya ekleniyor",status);
+        List<Uri> added=new ArrayList<>();List<String> fails=new ArrayList<>();
+        guarded(()->{
+            Vault.prepare();
+            for(int k=0;k<uris.size();k++){
+                if(added.size()+fails.size()>k)continue; // retry after re-auth: skip finished ones
+                Uri u=uris.get(k);int n=k+1;
+                runOnUiThread(()->{if(status[0]!=null)status[0].setText(n+" / "+uris.size());});
+                try{Vault.add(this,u);added.add(u);}
+                catch(UserNotAuthenticatedException e){throw e;}
+                catch(Exception e){fails.add(e.getMessage()==null?e.getClass().getSimpleName():e.getMessage());}
+            }
+        },()->{
+            try{if(progress.isShowing())progress.dismiss();}catch(RuntimeException ignored){}
+            ActionLog.add(this,"Fotoğraf kasası",added.size()+" fotoğraf eklendi"+(fails.isEmpty()?"":" · "+fails.size()+" başarısız"));
+            load();
+            if(added.isEmpty()){if(!fails.isEmpty())message("Eklenemedi",String.join("\n",fails));return;}
+            new AlertDialog.Builder(this).setTitle(added.size()+" fotoğraf kasada")
+                    .setMessage("Şifreli kopyalar doğrulandı."+(fails.isEmpty()?"":"\n"+fails.size()+" dosya eklenemedi.")
+                            +"\n\nOrijinaller galeriden silinsin mi? Silinmezse fotoğraflar hem galeride hem kasada durur.")
+                    .setNegativeButton("Galeride kalsın",null)
+                    .setPositiveButton("Orijinalleri sil",(d,w)->deleteOriginals(added)).show();
+        });
+    }
+
+    private void deleteOriginals(List<Uri> docs){
+        io.execute(()->{
+            List<Uri> needAsk=new ArrayList<>();int deleted=0,unknown=0;
+            for(Uri d:docs){
+                Uri media=null;try{media=MediaStore.getMediaUri(this,d);}catch(Exception ignored){}
+                if(media==null){
+                    // Not in the gallery index (e.g. a file from a cloud provider): delete the document itself.
+                    try{if(android.provider.DocumentsContract.deleteDocument(getContentResolver(),d))deleted++;else unknown++;}
+                    catch(Exception e){unknown++;}
+                    continue;
+                }
+                try{if(getContentResolver().delete(media,null,null)>0)deleted++;else needAsk.add(media);}
+                catch(SecurityException e){needAsk.add(media);}
+                catch(Exception e){unknown++;}
+            }
+            int done=deleted,left=unknown;
+            runOnUiThread(()->{
+                if(isDestroyed())return;
+                if(done>0)ActionLog.add(this,"Fotoğraf kasası",done+" orijinal galeriden silindi");
+                if(!needAsk.isEmpty()){
+                    toDelete.clear();toDelete.addAll(needAsk);
+                    try{PendingIntent pi=MediaStore.createDeleteRequest(getContentResolver(),needAsk);
+                        stayUnlocked=true;
+                        startIntentSenderForResult(pi.getIntentSender(),REQ_DELETE,null,0,0,0);}
+                    catch(Exception e){stayUnlocked=false;message("Silinemedi","Orijinaller galeride kaldı: "+e.getClass().getSimpleName());}
+                }
+                if(left>0)message("Bazı orijinaller silinemedi",left+" dosya yerinde kaldı; galeriden elle silebilirsin.");
+            });
+        });
+    }
+
+    private void view(Vault.Item it){
+        Bitmap[] full=new Bitmap[1];
+        guarded(()->{byte[] d=Vault.data(this,it.id);
+                int max=Math.max(getResources().getDisplayMetrics().widthPixels,getResources().getDisplayMetrics().heightPixels);
+                full[0]=Vault.decode(d,Math.min(max,2560));},
+            ()->{
+                if(full[0]==null)return;
+                Dialog dlg=new Dialog(this,android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+                dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                LinearLayout box=ModernUi.column(this);box.setBackgroundColor(ModernUi.BG);
+                int pad=ModernUi.dp(this,16);box.setPadding(pad,pad*2,pad,pad*2);
+                ImageView iv=new ImageView(this);iv.setImageBitmap(full[0]);iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                box.addView(iv,new LinearLayout.LayoutParams(-1,0,1));
+                DateFormat df=DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT);
+                box.addView(ModernUi.muted(this,it.name+" · "+ModernUi.bytes(it.size)
+                        +(it.taken>0?" · "+df.format(new Date(it.taken)):""),12),ModernUi.space(this,-1,-2,10));
+                LinearLayout acts=ModernUi.row(this);
+                Button back=ModernUi.button(this,"Geri yükle",false),del=ModernUi.dangerButton(this,"Sil"),close=ModernUi.button(this,"Kapat",true);
+                acts.addView(back,new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1));
+                LinearLayout.LayoutParams p1=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);p1.leftMargin=ModernUi.dp(this,8);
+                acts.addView(del,p1);
+                LinearLayout.LayoutParams p2=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);p2.leftMargin=ModernUi.dp(this,8);
+                acts.addView(close,p2);
+                box.addView(acts,ModernUi.space(this,-1,-2,12));
+                dlg.setContentView(box);
+                dlg.setOnDismissListener(x->{iv.setImageDrawable(null);full[0].recycle();});
+                close.setOnClickListener(v->dlg.dismiss());
+                back.setOnClickListener(v->{dlg.dismiss();restore(java.util.Collections.singletonList(it));});
+                del.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Kalıcı sil")
+                        .setMessage(it.name+" kasadan silinecek. Galeride kopyası yoksa geri getirilemez.")
+                        .setNegativeButton("Vazgeç",null).setPositiveButton("Sil",(d,w)->{dlg.dismiss();
+                            Vault.delete(this,it.id);ActionLog.add(this,"Fotoğraf kasası","1 fotoğraf kalıcı silindi");load();}).show());
+                dlg.show();
+            });
+    }
+    private void restoreAll(){
+        new AlertDialog.Builder(this).setTitle("Tümünü geri yükle")
+                .setMessage(items.size()+" fotoğraf galeride \"Pictures/ClearOS Kasa\" klasörüne çıkarılacak ve kasadan kaldırılacak.")
+                .setNegativeButton("Vazgeç",null).setPositiveButton("Geri yükle",(d,w)->restore(new ArrayList<>(items))).show();
+    }
+    private void restore(List<Vault.Item> list){
+        TextView[] status=new TextView[1];
+        AlertDialog progress=ModernUi.progressDialog(this,"Geri yükleniyor",status);
+        int[] done={0};List<String> fails=new ArrayList<>();
+        guarded(()->{
+            for(int k=done[0]+fails.size();k<list.size();k++){
+                Vault.Item it=list.get(k);int n=k+1;
+                runOnUiThread(()->{if(status[0]!=null)status[0].setText(n+" / "+list.size());});
+                try{Vault.restore(this,it);done[0]++;}
+                catch(UserNotAuthenticatedException e){throw e;}
+                catch(Exception e){fails.add(it.name+": "+e.getClass().getSimpleName());}
+            }
+        },()->{
+            try{if(progress.isShowing())progress.dismiss();}catch(RuntimeException ignored){}
+            ActionLog.add(this,"Fotoğraf kasası",done[0]+" fotoğraf geri yüklendi"+(fails.isEmpty()?"":" · "+fails.size()+" başarısız"));
+            message("Geri yüklendi",done[0]+" fotoğraf Pictures/ClearOS Kasa klasörüne çıkarıldı."
+                    +(fails.isEmpty()?"":"\n\nYapılamayanlar:\n"+String.join("\n",fails)));
+            load();
+        });
+    }
+    private void message(String t,String m){
+        if(isFinishing()||isDestroyed())return;
+        new AlertDialog.Builder(this).setTitle(t).setMessage(m).setPositiveButton("Tamam",null).show();
+    }
+}
