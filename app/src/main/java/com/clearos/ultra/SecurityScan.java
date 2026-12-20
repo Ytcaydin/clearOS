@@ -71,6 +71,16 @@ public final class SecurityScan {
             "org.fdroid.basic","com.machiav3lli.fdroid","in.sunilpaulmathew.izzyondroid"));
     public static final int UNUSED_DAYS=90;
 
+    /** Apps the user vouches for (e.g. their own builds): kept out of risk counts and the store filter. */
+    public static Set<String> trusted(Context c){
+        return new HashSet<>(c.getSharedPreferences("security",0).getStringSet("trusted",new HashSet<>()));
+    }
+    public static boolean isTrusted(Context c,String pkg){return trusted(c).contains(pkg);}
+    public static void setTrusted(Context c,String pkg,boolean on){
+        Set<String> t=trusted(c);if(on)t.add(pkg);else t.remove(pkg);
+        c.getSharedPreferences("security",0).edit().putStringSet("trusted",t).apply();
+    }
+
     public static final class Finding {
         public final String title,detail;public final int weight;
         Finding(String t,String d,int w){title=t;detail=d;weight=w;}
@@ -81,7 +91,9 @@ public final class SecurityScan {
         public final List<Group> granted=new ArrayList<>();
         public final Map<String,List<String>> grantedPermissions=new LinkedHashMap<>();
         public final List<Finding> findings=new ArrayList<>();
-        public boolean accessibility,notificationReader,deviceAdmin,sideloaded,forgotten,requestsInstall,requestsOverlay;
+        public boolean accessibility,notificationReader,deviceAdmin,sideloaded,forgotten,requestsInstall,requestsOverlay,trusted;
+        /** Counts toward "needs attention". */
+        public boolean risky(){return !trusted&&score>=20;}
         public int score;
         public String level(){return score>=40?"Yüksek":score>=20?"Orta":score>0?"Düşük":"Temiz";}
         public String installerLabel(){return installerLabel(installer);}
@@ -130,20 +142,23 @@ public final class SecurityScan {
         Set<String> a11y=accessibilityPackages(c),readers=notificationReaders(c),admins=deviceAdmins(c);
         Map<String,Long> used=AppInsights.hasUsageAccess(c)?AppInsights.lastUse(c):null;
         List<AppRisk> out=new ArrayList<>();
+        Set<String> trust=trusted(c);
         for(ApplicationInfo info:pm.getInstalledApplications(0)){
             if(info.packageName.equals(c.getPackageName()))continue;
             boolean system=(info.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))!=0;
             if(system&&!includeSystem&&!a11y.contains(info.packageName)&&!admins.contains(info.packageName))continue;
             AppRisk r=assess(c,info.packageName,a11y,readers,admins,used);
-            if(r!=null)out.add(r);
+            if(r!=null){r.trusted=trust.contains(r.packageName);out.add(r);}
         }
-        out.sort((x,y)->x.score!=y.score?Integer.compare(y.score,x.score):x.name.compareToIgnoreCase(y.name));
+        out.sort((x,y)->x.trusted!=y.trusted?(x.trusted?1:-1):x.score!=y.score?Integer.compare(y.score,x.score):x.name.compareToIgnoreCase(y.name));
         return out;
     }
     /** One app, with fresh special-access lists. */
     public static AppRisk assess(Context c,String pkg){
-        return assess(c,pkg,accessibilityPackages(c),notificationReaders(c),deviceAdmins(c),
+        AppRisk r=assess(c,pkg,accessibilityPackages(c),notificationReaders(c),deviceAdmins(c),
                 AppInsights.hasUsageAccess(c)?AppInsights.lastUse(c):null);
+        if(r!=null)r.trusted=isTrusted(c,pkg);
+        return r;
     }
 
     @SuppressWarnings("deprecation")

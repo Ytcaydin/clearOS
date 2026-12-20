@@ -114,8 +114,8 @@ public final class AppSecurityActivity extends Activity {
         np.leftMargin=ModernUi.dp(this,14);top.addView(names,np);
         names.addView(ModernUi.text(this,app.name,18,ModernUi.TEXT,true));
         names.addView(ModernUi.muted(this,app.packageName,11),ModernUi.space(this,-1,-2,3));
-        int color=app.score>=40?ModernUi.ACCENT_TEXT:app.score>=20?ModernUi.TEXT:ModernUi.MUTED;
-        top.addView(ModernUi.badge(this,"Risk: "+app.level(),color));
+        int color=app.trusted?ModernUi.MUTED:app.score>=40?ModernUi.ACCENT_TEXT:app.score>=20?ModernUi.TEXT:ModernUi.MUTED;
+        top.addView(ModernUi.badge(this,app.trusted?"Güvenilir":"Risk: "+app.level(),color));
         add(top,0);
 
         DateFormat df=DateFormat.getDateInstance(DateFormat.MEDIUM);
@@ -214,6 +214,9 @@ public final class AppSecurityActivity extends Activity {
         add(ModernUi.actionCard(this,"◷","Kullanılmazsa izinleri kaldır","Android, uzun süre açılmayan uygulamanın izinlerini kendisi geri alsın",
                 ()->{Intent i=new Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS,Uri.parse("package:"+pkg));
                     if(!open(i))openAppSettings();}),6);
+        add(ModernUi.actionCard(this,"⛨",app.trusted?"Güvenilir işaretini kaldır":"Güvendiğim uygulama",
+                app.trusted?"Yeniden riskli sayısına ve mağaza dışı filtresine girer":"Riskli sayısına ve mağaza dışı filtresine girmesin",
+                ()->{SecurityScan.setTrusted(this,pkg,!app.trusted);app.trusted=!app.trusted;render();}),0);
         add(ModernUi.actionCard(this,"▦","Uygulama ayarları","Android'in uygulama bilgisi ekranı",this::openAppSettings),0);
         if(!app.system){
             Button remove=ModernUi.dangerButton(this,"Uygulamayı kaldır");remove.setOnClickListener(v->confirmRemove());add(remove,16);

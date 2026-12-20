@@ -1,5 +1,8 @@
 # Sürüm Geçmişi
 
+## 6.0.1
+- Güvendiğim uygulamalar: Güvenlik kontrolünde bir uygulamaya uzun basarak (veya uygulama ekranından) güvenilir olarak işaretle. Riskli sayısına ve "Mağaza dışı" filtresine girmez, listenin sonunda sönük görünür; "Güvenilir" filtresiyle listelenir.
+
 ## 6.0.0
 - Yeni "Güvenlik ve gizlilik" bölümü (Araçlar sekmesi). Hepsi telefonda çalışır; ClearOS hâlâ internet izni istemez.
 - Güvenlik kontrolü: her uygulamanın verilmiş hassas izinleri (SMS, arama kayıtları, konum, mikrofon, kamera, kişiler…), erişilebilirlik / bildirim okuma / cihaz yöneticisi yetkileri, kurulum kaynağı ve aylardır açılmadığı halde tuttuğu izinler; risk puanına göre sıralı, filtrelenebilir.

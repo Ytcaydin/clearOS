@@ -27,7 +27,7 @@ import java.util.concurrent.Executors;
 
 /** Permission, special-access, install-source and tracker overview. Changes happen on the detail screen. */
 public final class SecurityActivity extends Activity {
-    private static final String[] FILTERS={"Riskli","Tümü","Mağaza dışı","Unutulmuş","Özel erişim","İzleyicili"};
+    private static final String[] FILTERS={"Riskli","Tümü","Mağaza dışı","Unutulmuş","Özel erişim","İzleyicili","Güvenilir"};
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private LinearLayout content;
     private SharedPreferences prefs;
@@ -71,6 +71,8 @@ public final class SecurityActivity extends Activity {
     }
 
     private boolean matches(SecurityScan.AppRisk a){
+        if(filter.equals("Güvenilir"))return a.trusted;
+        if(a.trusted&&!filter.equals("Tümü"))return false;
         switch(filter){
             case "Riskli":return a.score>=20;
             case "Mağaza dışı":return a.sideloaded;
@@ -83,15 +85,17 @@ public final class SecurityActivity extends Activity {
 
     private void render(){
         content.removeAllViews();
-        int high=0,mid=0,side=0,forgot=0,special=0;
+        int high=0,mid=0,side=0,forgot=0,special=0,trustedCount=0;
         for(SecurityScan.AppRisk a:apps){
+            if(a.trusted){trustedCount++;continue;}
             if(a.score>=40)high++;else if(a.score>=20)mid++;
             if(a.sideloaded)side++;if(a.forgotten)forgot++;
             if(a.accessibility||a.notificationReader||a.deviceAdmin)special++;
         }
         add(ModernUi.label(this,"Dikkat isteyen",10,ModernUi.MUTED),0);
         add(ModernUi.figure(this,String.valueOf(high+mid),40,high>0?ModernUi.ACCENT_TEXT:ModernUi.TEXT),4);
-        add(ModernUi.muted(this,high+" yüksek · "+mid+" orta risk · "+apps.size()+" uygulama incelendi",13),4);
+        add(ModernUi.muted(this,high+" yüksek · "+mid+" orta risk · "+apps.size()+" uygulama incelendi"
+                +(trustedCount>0?" · "+trustedCount+" güvenilir":""),13),4);
 
         LinearLayout stats=ModernUi.row(this);
         stats.addView(stat(String.valueOf(side),"Mağaza dışı"),new LinearLayout.LayoutParams(0,-2,1));
@@ -140,11 +144,12 @@ public final class SecurityActivity extends Activity {
 
         int shown=0;
         for(SecurityScan.AppRisk a:apps)if(matches(a)){add(row(a),10);shown++;}
-        if(shown==0)add(ModernUi.muted(this,filter.equals("Riskli")?"Orta veya yüksek riskli uygulama yok."
+        if(shown==0)add(ModernUi.muted(this,filter.equals("Güvenilir")?"Güvenilir olarak işaretlediğin uygulama yok. Bir uygulamaya uzun bas."
+                :filter.equals("Riskli")?"Orta veya yüksek riskli uygulama yok."
                 :filter.equals("İzleyicili")&&trackers.isEmpty()?"Önce izleyici taramasını çalıştır."
                 :"Bu filtreye uyan uygulama yok.",12),14);
         add(ModernUi.muted(this,"Risk puanı yalnızca izinlere ve erişimlere bakar; uygulamanın kötü niyetli olduğunu "
-                +"göstermez. Ayrıntı için uygulamaya dokun.",11),18);
+                +"göstermez. Ayrıntı için uygulamaya dokun; kendi uygulamalarını \"güvenilir\" yapmak için uzun bas.",11),18);
     }
     private LinearLayout stat(String value,String label){
         LinearLayout c=ModernUi.card(this);c.setPadding(ModernUi.dp(this,12),ModernUi.dp(this,12),ModernUi.dp(this,12),ModernUi.dp(this,12));
@@ -170,14 +175,29 @@ public final class SecurityActivity extends Activity {
         TrackerScanner.Result t=trackers.get(a.packageName);
         if(t!=null&&!t.found.isEmpty())line.append(" · ").append(t.found.size()).append(" izleyici");
         text.addView(ModernUi.muted(this,line.toString(),11),ModernUi.space(this,-1,-2,4));
-        int color=a.score>=40?ModernUi.ACCENT_TEXT:a.score>=20?ModernUi.TEXT:ModernUi.MUTED;
-        row.addView(ModernUi.badge(this,a.level(),color));
+        int color=a.trusted?ModernUi.FAINT:a.score>=40?ModernUi.ACCENT_TEXT:a.score>=20?ModernUi.TEXT:ModernUi.MUTED;
+        row.addView(ModernUi.badge(this,a.trusted?"Güvenilir":a.level(),color));
+        if(a.trusted)row.setAlpha(.6f);
         row.setClickable(true);row.setFocusable(true);
+        row.setOnLongClickListener(v->{toggleTrust(a);return true;});
         row.setContentDescription(a.name+", risk "+a.level()+". "+line);
         row.setOnClickListener(v->startActivity(new Intent(this,AppSecurityActivity.class).putExtra("package",a.packageName)));
         return row;
     }
 
+    private void toggleTrust(SecurityScan.AppRisk a){
+        boolean now=!a.trusted;
+        new AlertDialog.Builder(this).setTitle(a.name)
+                .setMessage(now?"Güvendiğim uygulama olarak işaretlensin mi? Riskli sayısına ve \"Mağaza dışı\" filtresine girmez; "
+                        +"\"Güvenilir\" filtresinde görünür. İzinleri yine aynı şekilde listelenir."
+                        :"Güvenilir işareti kaldırılsın mı?")
+                .setNegativeButton("Vazgeç",null)
+                .setPositiveButton(now?"İşaretle":"Kaldır",(d,w)->{
+                    SecurityScan.setTrusted(this,a.packageName,now);a.trusted=now;
+                    apps.sort((x,y)->x.trusted!=y.trusted?(x.trusted?1:-1):x.score!=y.score?Integer.compare(y.score,x.score)
+                            :x.name.compareToIgnoreCase(y.name));
+                    render();}).show();
+    }
     private void scanTrackers(boolean all){
         if(busy)return;
         List<SecurityScan.AppRisk> todo=new ArrayList<>();
