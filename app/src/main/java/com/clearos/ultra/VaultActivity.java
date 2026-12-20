@@ -34,7 +34,8 @@ import java.util.concurrent.Executors;
 
 /** Fingerprint / screen-lock protected photo vault. Locks again whenever the screen is left. */
 public final class VaultActivity extends Activity {
-    private static final int REQ_PICK=6301,REQ_DELETE=6302;
+    private static final int REQ_PICK=6301,REQ_DELETE=6302,REQ_EXPORT=6303,REQ_IMPORT=6304;
+    private char[] pendingPassword;
     private static final int AUTH=BiometricManager.Authenticators.BIOMETRIC_STRONG|BiometricManager.Authenticators.DEVICE_CREDENTIAL;
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private LinearLayout content;
@@ -69,22 +70,26 @@ public final class VaultActivity extends Activity {
                 +"Önce \"Tümünü geri yükle\" ile galeriye çıkar.",11),18);
     }
 
-    private void authenticate(Runnable after){
+    private void authenticate(Runnable after){authenticate(after,null);}
+    private void authenticate(Runnable after,Runnable cancelled){
         BiometricManager bm=getSystemService(BiometricManager.class);
         if(bm==null||bm.canAuthenticate(AUTH)!=BiometricManager.BIOMETRIC_SUCCESS){
-            message("Ekran kilidi gerekli","Kasa için telefonda PIN, desen veya parola ile ekran kilidi açık olmalı.");return;}
+            message("Ekran kilidi gerekli","Kasa için telefonda PIN, desen veya parola ile ekran kilidi açık olmalı.");
+            if(cancelled!=null)cancelled.run();return;}
         busy=true;
         new BiometricPrompt.Builder(this).setTitle("Fotoğraf kasası").setSubtitle("Kilidi açmak için doğrula")
                 .setAllowedAuthenticators(AUTH).build()
                 .authenticate(new CancellationSignal(),getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
                     @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r){
                         busy=false;unlocked=true;after.run();}
-                    @Override public void onAuthenticationError(int code,CharSequence msg){busy=false;}
+                    @Override public void onAuthenticationError(int code,CharSequence msg){busy=false;if(cancelled!=null)cancelled.run();}
                 });
     }
 
     /** Runs a vault operation; if the 5-minute key window expired, asks again and retries once. */
     private interface Job{void run() throws Exception;}
+    /** True when the job that just reported to onDone failed or was cancelled. */
+    private boolean lastFailed;
     private void guarded(Job job,Runnable onDone){
         io.execute(()->{
             Exception err=null;
@@ -92,15 +97,17 @@ public final class VaultActivity extends Activity {
             Exception e=err;
             runOnUiThread(()->{
                 if(isDestroyed())return;
-                if(e==null){onDone.run();return;}
+                if(e==null){lastFailed=false;onDone.run();return;}
                 Throwable root=e;while(root.getCause()!=null&&root.getCause()!=root)root=root.getCause();
                 if(e instanceof UserNotAuthenticatedException||root instanceof UserNotAuthenticatedException){
-                    authenticate(()->guarded(job,onDone));return;}
+                    authenticate(()->guarded(job,onDone),()->{lastFailed=true;onDone.run();});return;}
                 if(e instanceof KeyPermanentlyInvalidatedException||root instanceof KeyPermanentlyInvalidatedException){
                     message("Kasa açılamıyor","Telefonun ekran kilidi kaldırıldığı için kasa anahtarı geçersiz oldu. "
-                            +"Bu durumda fotoğraflar kurtarılamaz.");return;}
-                message("İşlem yapılamadı",e.getClass().getSimpleName()+(e.getMessage()==null?"":": "+e.getMessage()));
-                onDone.run();
+                            +"Bu durumda fotoğraflar kurtarılamaz. Yedek dosyan varsa onunla geri yükleyebilirsin.");
+                    lastFailed=true;onDone.run();return;}
+                if(e instanceof java.io.IOException&&e.getMessage()!=null)message("İşlem yapılamadı",e.getMessage());
+                else message("İşlem yapılamadı",e.getClass().getSimpleName()+(e.getMessage()==null?"":": "+e.getMessage()));
+                lastFailed=true;onDone.run();
             });
         });
     }
@@ -141,13 +148,20 @@ public final class VaultActivity extends Activity {
             row.addView(iv,p);
             iv.setOnClickListener(v->view(it));
         }
+        LinearLayout backup=ModernUi.row(this);
+        Button exp=ModernUi.button(this,"Yedekle",false),imp=ModernUi.button(this,"Yedekten yükle",false);
+        backup.addView(exp,new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1));
+        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);bp.leftMargin=ModernUi.dp(this,8);
+        backup.addView(imp,bp);add(backup,8);
+        exp.setOnClickListener(v->startExport());imp.setOnClickListener(v->startImport());
         if(items.isEmpty())add(ModernUi.muted(this,"Kasa boş. \"Fotoğraf ekle\" ile seçtiğin fotoğraflar şifrelenip buraya taşınır; "
                 +"istersen galerideki orijinalleri sileriz.",12),18);
         else{
             Button all=ModernUi.button(this,"Tümünü geri yükle",false);all.setOnClickListener(v->restoreAll());add(all,20);
         }
         add(ModernUi.muted(this,"Kasa telefonun içindeki ClearOS klasöründe şifreli durur; ekran görüntüsü alınamaz. "
-                +"ClearOS'u kaldırmadan veya ekran kilidini kapatmadan önce fotoğrafları geri yükle.",11),14);
+                +"Yedek dosyası senin belirlediğin parolayla şifrelenir; ClearOS silinse ya da telefon değişse bile o parolayla geri yüklenir. "
+                +"Parolayı unutursan yedek açılamaz.",11),14);
     }
 
     private void pick(){
@@ -159,6 +173,15 @@ public final class VaultActivity extends Activity {
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
         stayUnlocked=false;
+        if(request==REQ_EXPORT){
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null&&pendingPassword!=null)runExport(data.getData());
+            else wipePassword();
+            return;
+        }
+        if(request==REQ_IMPORT){
+            if(result==RESULT_OK&&data!=null&&data.getData()!=null){Uri u=data.getData();askPassword(false,pw->runImport(u,pw));}
+            return;
+        }
         if(request==REQ_DELETE){
             if(result==RESULT_OK)ActionLog.add(this,"Fotoğraf kasası",toDelete.size()+" orijinal galeriden silindi");
             toDelete.clear();return;
@@ -289,6 +312,101 @@ public final class VaultActivity extends Activity {
             load();
         });
     }
+    // ---- Backup
+    private void wipePassword(){if(pendingPassword!=null){java.util.Arrays.fill(pendingPassword,'\0');pendingPassword=null;}}
+    private void askPassword(boolean create,java.util.function.Consumer<char[]> done){
+        LinearLayout box=ModernUi.column(this);int p=ModernUi.dp(this,22);box.setPadding(p,ModernUi.dp(this,8),p,0);
+        android.widget.EditText a=passwordField(create?"Yeni yedek parolası (en az 8 karakter)":"Yedek parolası");
+        box.addView(a);
+        android.widget.EditText b=create?passwordField("Parolayı tekrar yaz"):null;
+        if(b!=null)box.addView(b,ModernUi.space(this,-1,-2,10));
+        if(create)box.addView(ModernUi.muted(this,"Bu parola hiçbir yerde saklanmaz. Unutursan yedek açılamaz.",11),ModernUi.space(this,-1,-2,10));
+        AlertDialog d=new AlertDialog.Builder(this).setTitle(create?"Yedek parolası":"Yedeği aç").setView(box)
+                .setNegativeButton("Vazgeç",null).setPositiveButton("Devam",null).show();
+        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            char[] pw=new char[a.length()];a.getText().getChars(0,a.length(),pw,0);
+            if(create){
+                if(pw.length<8){a.setError("En az 8 karakter");return;}
+                String other=b.getText().toString();
+                if(!other.equals(new String(pw))){b.setError("Parolalar aynı değil");return;}
+            } else if(pw.length==0)return;
+            a.setText("");if(b!=null)b.setText("");
+            d.dismiss();done.accept(pw);
+        });
+    }
+    private android.widget.EditText passwordField(String hint){
+        android.widget.EditText e=new android.widget.EditText(this);e.setHint(hint);e.setSingleLine(true);
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        e.setTextColor(ModernUi.TEXT);e.setHintTextColor(ModernUi.FAINT);return e;
+    }
+    private void startExport(){
+        if(items.isEmpty()){message("Kasa boş","Yedeklenecek fotoğraf yok.");return;}
+        askPassword(true,pw->{
+            wipePassword();pendingPassword=pw;stayUnlocked=true;
+            String day=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.ROOT).format(new Date());
+            Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"ClearOS-kasa-"+day+".cvb");
+            try{startActivityForResult(i,REQ_EXPORT);}catch(Exception e){stayUnlocked=false;wipePassword();message("Açılamadı",e.toString());}
+        });
+    }
+    private void runExport(Uri target){
+        char[] pw=pendingPassword;
+        TextView[] status=new TextView[1];
+        AlertDialog progress=ModernUi.progressDialog(this,"Yedekleniyor",status);
+        int[] count={0};
+        guarded(()->{
+            List<Vault.Item> list=Vault.list(this);count[0]=list.size();
+            try(java.io.OutputStream o=getContentResolver().openOutputStream(target,"wt")){
+                if(o==null)throw new java.io.IOException("Dosya yazılamadı");
+                VaultBackup.write(new java.io.BufferedOutputStream(o,1<<16),pw,list.size(),i->{
+                    Vault.Item it=list.get(i);int n=i+1;
+                    runOnUiThread(()->{if(status[0]!=null)status[0].setText(n+" / "+list.size());});
+                    return new VaultBackup.Record(it.name,it.mime,it.taken,it.added,Vault.data(this,it.id));
+                });
+            }
+        },()->{
+            try{if(progress.isShowing())progress.dismiss();}catch(RuntimeException ignored){}
+            wipePassword();
+            if(lastFailed){try{android.provider.DocumentsContract.deleteDocument(getContentResolver(),target);}catch(Exception ignored){}return;}
+            ActionLog.add(this,"Fotoğraf kasası",count[0]+" fotoğraf yedeklendi");
+            message("Yedek hazır",count[0]+" fotoğraf şifreli olarak kaydedildi. Dosyayı bilgisayarına veya buluta kopyalayabilirsin; "
+                    +"parolası olmadan açılamaz.");
+        });
+    }
+    private void startImport(){
+        stayUnlocked=true;
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        try{startActivityForResult(i,REQ_IMPORT);}catch(Exception e){stayUnlocked=false;message("Açılamadı",e.toString());}
+    }
+    private void runImport(Uri source,char[] pw){
+        TextView[] status=new TextView[1];
+        AlertDialog progress=ModernUi.progressDialog(this,"Yedekten yükleniyor",status);
+        int[] added={0},skipped={0};
+        guarded(()->{
+            added[0]=0;skipped[0]=0;
+            java.util.Set<String> have=new java.util.HashSet<>();
+            for(Vault.Item it:Vault.list(this))have.add(it.name+"|"+it.size+"|"+it.taken);
+            try(java.io.InputStream in=getContentResolver().openInputStream(source)){
+                if(in==null)throw new java.io.IOException("Dosya okunamadı");
+                VaultBackup.read(new java.io.BufferedInputStream(in,1<<16),pw,(r,i,count)->{
+                    int n=i+1;runOnUiThread(()->{if(status[0]!=null)status[0].setText(n+" / "+count);});
+                    if(have.contains(r.name+"|"+r.data.length+"|"+r.taken)){skipped[0]++;return;}
+                    Vault.addBytes(this,r.name,r.mime,r.taken,r.added,r.data);added[0]++;
+                    have.add(r.name+"|"+r.data.length+"|"+r.taken);
+                });
+            }
+        },()->{
+            try{if(progress.isShowing())progress.dismiss();}catch(RuntimeException ignored){}
+            java.util.Arrays.fill(pw,'\0');
+            if(lastFailed&&added[0]==0){load();return;}
+            if(added[0]>0||skipped[0]>0){
+                ActionLog.add(this,"Fotoğraf kasası",added[0]+" fotoğraf yedekten yüklendi"+(skipped[0]>0?" · "+skipped[0]+" zaten vardı":""));
+                message("Yedekten yüklendi",added[0]+" fotoğraf kasaya eklendi"+(skipped[0]>0?", "+skipped[0]+" tanesi zaten vardı.":"."));
+            }
+            load();
+        });
+    }
+
     private void message(String t,String m){
         if(isFinishing()||isDestroyed())return;
         new AlertDialog.Builder(this).setTitle(t).setMessage(m).setPositiveButton("Tamam",null).show();

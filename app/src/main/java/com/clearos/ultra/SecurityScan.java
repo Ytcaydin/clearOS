@@ -221,6 +221,24 @@ public final class SecurityScan {
         return r;
     }
 
+    /** Keys of the sensitive groups an app asks for in its manifest (granted or not). */
+    public static Set<String> requestedGroups(PackageInfo pi){
+        Set<String> out=new java.util.TreeSet<>();
+        if(pi==null||pi.requestedPermissions==null)return out;
+        Set<String> asked=new HashSet<>(Arrays.asList(pi.requestedPermissions));
+        for(Group g:GROUPS)for(String p:g.permissions)if(asked.contains(p)){out.add(g.key);break;}
+        if(asked.contains("android.permission.REQUEST_INSTALL_PACKAGES"))out.add("install");
+        if(asked.contains(Manifest.permission.SYSTEM_ALERT_WINDOW))out.add("overlay");
+        if(asked.contains("android.permission.MANAGE_EXTERNAL_STORAGE"))out.add("allfiles");
+        if(asked.contains("android.permission.BIND_ACCESSIBILITY_SERVICE"))out.add("a11y");
+        return out;
+    }
+    public static String groupLabel(String key){
+        for(Group g:GROUPS)if(g.key.equals(key))return g.label;
+        switch(key){case "install":return "Uygulama yükleme";case "overlay":return "Üstte gösterme";
+            case "allfiles":return "Tüm dosyalar";case "a11y":return "Erişilebilirlik";default:return key;}
+    }
+
     /** Short line for list rows. */
     public static String summary(AppRisk r){
         List<String> parts=new ArrayList<>();

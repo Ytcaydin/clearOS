@@ -1,5 +1,14 @@
 # Sürüm Geçmişi
 
+## 6.1.0
+- Kasa yedeği: fotoğraf kasası senin belirlediğin parolayla şifrelenmiş tek bir dosyaya yedeklenir (PBKDF2 + AES-256-GCM). ClearOS silinse ya da telefon değişse de "Yedekten yükle" ile geri gelir; aynı fotoğraflar iki kez eklenmez.
+- İzin kullanım geçmişi (Ultra Mod): son 24 saatte veya 7 günde mikrofonu, kamerayı, konumu, panoyu, kişileri, SMS ve arama kayıtlarını hangi uygulamanın ne zaman kullandığı; gece 00:00–06:00 erişimleri kırmızı.
+- Güncellemede yeni izin uyarısı: bir uygulama güncellendikten sonra yeni hassas izin (SMS, konum, mikrofon, uygulama yükleme…) istemeye başlarsa bildirim gelir.
+- Konumu silip paylaş: galeriden paylaşırken "Konumu silip paylaş"ı seç; fotoğrafın GPS, cihaz ve seri numarası bilgileri silinmiş kopyası paylaşılır. Orijinal değişmez.
+- APK dosyaları: telefondaki APK'lar listelenir; kurmadan önce istediği izinler, izleyiciler ve VirusTotal sonucu görülür. Zaten kurulu olanların kopyaları tek dokunuşla silinir.
+- Kullanılmazsa izinleri kaldır (Ultra Mod): Android'in bu ayarı tüm uygulamalarda tek seferde açılır; klavye, ana ekran, varsayılan uygulamalar ve güvendiğin uygulamalar hariç.
+- Fotoğraf dedektifi artık neredeyse tamamen karanlık fotoğrafları (cepte çekilenler, kapalı mercek) ayrı gösterir.
+
 ## 6.0.1
 - Güvendiğim uygulamalar: Güvenlik kontrolünde bir uygulamaya uzun basarak (veya uygulama ekranından) güvenilir olarak işaretle. Riskli sayısına ve "Mağaza dışı" filtresine girmez, listenin sonunda sönük görünür; "Güvenilir" filtresiyle listelenir.
 

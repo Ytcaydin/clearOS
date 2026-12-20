@@ -33,7 +33,7 @@ public final class ImageInspector {
         public int inspected;
         public boolean limited, cancelled;
         public int similarGroups;
-        public int blurryCandidates;
+        public int blurryCandidates, darkCandidates;
         /** True when the photo list came from Android's media index instead of a folder walk. */
         public boolean fromMediaIndex;
     }
@@ -56,8 +56,9 @@ public final class ImageInspector {
     /** Per-photo features computed on a worker thread. */
     private static final class Analysis {
         final Item item; final long hash,size,modified; final int width,height;
-        final double blurMetric,contrast; final boolean measuredSharpness;
-        Analysis(Item item,long hash,long size,long modified,int width,int height,double blurMetric,double contrast,boolean measured){
+        final double blurMetric,contrast,brightness; final boolean measuredSharpness;
+        Analysis(Item item,long hash,long size,long modified,int width,int height,double blurMetric,double contrast,double brightness,boolean measured){
+            this.brightness=brightness;
             this.item=item;this.hash=hash;this.size=size;this.modified=modified;this.width=width;this.height=height;
             this.blurMetric=blurMetric;this.contrast=contrast;this.measuredSharpness=measured;}
     }
@@ -121,7 +122,14 @@ public final class ImageInspector {
                     Item item=a.item;
                     // Conservative filter: flat skies and monochrome images are not necessarily blurred.
                     // Still experimental; never auto-select or auto-delete.
-                    if(a.measuredSharpness && a.blurMetric<12.0 && a.contrast>35.0
+                    // Almost black and flat: pocket shots, lens covered, night photos with nothing in them.
+                    if(a.measuredSharpness && a.brightness<24.0 && a.contrast<16.0
+                            && result.darkCandidates<400 && item.root!=null) {
+                        result.candidates.add(new SafeScanner.Candidate(item.file,item.root,a.size,a.modified,
+                                SafeScanner.Type.DARK,false,
+                                "Fotoğraf neredeyse tamamen karanlık (parlaklık: "+(int)a.brightness+"/255). Görseli incele.",null,null));
+                        result.darkCandidates++;
+                    } else if(a.measuredSharpness && a.blurMetric<12.0 && a.contrast>35.0
                             && result.blurryCandidates<400 && item.root!=null) {
                         result.candidates.add(new SafeScanner.Candidate(item.file,item.root,a.size,a.modified,
                                 SafeScanner.Type.BLURRY,false,
@@ -292,7 +300,7 @@ public final class ImageInspector {
                     int l=lum(t[y*9+x]), r=lum(t[y*9+x+1]);
                     hash=(hash<<1)|(l>r?1L:0L);
                 }
-                double blur=10000,contrast=0;boolean measured=false;
+                double blur=10000,contrast=0,bright=255;boolean measured=false;
                 if (decoded.getWidth()>=80 && decoded.getHeight()>=80) {
                     Bitmap sharpSample=Bitmap.createScaledBitmap(decoded,160,160,true);
                     int[] px=new int[160*160];
@@ -302,9 +310,10 @@ public final class ImageInspector {
                     for(int i=0;i<px.length;i++) l[i]=lum(px[i]);
                     blur=laplacianVariance(l,160,160);
                     contrast=luminanceVariation(l,160,160);
+                    long sum=0;for(int v:l)sum+=v;bright=(double)sum/l.length;
                     measured=true;
                 }
-                return new Analysis(item,hash,size,modified,width,height,blur,contrast,measured);
+                return new Analysis(item,hash,size,modified,width,height,blur,contrast,bright,measured);
             } finally {decoded.recycle();}
         } catch (SecurityException|IOException|IllegalArgumentException|UnsupportedOperationException|OutOfMemoryError ignored) {
             return null;

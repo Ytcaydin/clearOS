@@ -125,7 +125,7 @@ public final class MediaReviewActivity extends Activity {
                 if(report.cancelled){add(ModernUi.text(this,"Tarama durduruldu. Yeniden başlatabilirsin.",15,ModernUi.AMBER,true),0);
                     Button repeat=ModernUi.button(this,"Yeniden tara",true);add(repeat,14);repeat.setOnClickListener(v->scanPhotos(photoLimit));return;}
                 add(ModernUi.text(this,report.inspected+" fotoğraf analiz edildi",19,ModernUi.TEXT,true),0);
-                info(report.similarGroups+" benzer grup · "+report.blurryCandidates+" olası bulanık görüntü"
+                info(report.similarGroups+" benzer grup · "+report.blurryCandidates+" olası bulanık · "+report.darkCandidates+" karanlık görüntü"
                         +(report.limited?" · "+photoLimit+" sınırına ulaşıldı":""));
                 photoResults=report;photoSelected.clear();photoPage=0;
                 drawPhotoResults();
@@ -136,7 +136,7 @@ public final class MediaReviewActivity extends Activity {
         items.removeAllViews();
         if(photoResults==null)return;
         add(ModernUi.text(this,photoResults.inspected+" fotoğraf kontrol edildi",19,ModernUi.TEXT,true),0);
-        info(photoResults.similarGroups+" benzer grup · "+photoResults.blurryCandidates+" olası bulanık görüntü"+
+        info(photoResults.similarGroups+" benzer grup · "+photoResults.blurryCandidates+" olası bulanık · "+photoResults.darkCandidates+" karanlık görüntü"+
                 (photoResults.limited?" · "+photoLimit+" sınırı doldu":""));
         selectedSummary=ModernUi.text(this,photoSelected.size()+" fotoğraf seçili",13,ModernUi.AMBER,true);
         add(selectedSummary,17);

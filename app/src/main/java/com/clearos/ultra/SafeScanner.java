@@ -46,7 +46,8 @@ public final class SafeScanner {
         EMPTY("Boş klasör"),
         LEFTOVER("Uygulama kalıntısı"),
         SIMILAR("Benzer fotoğraf"),
-        BLURRY("Bulanık fotoğraf (olası)");
+        BLURRY("Bulanık fotoğraf (olası)"),
+        DARK("Karanlık fotoğraf (olası)");
         public final String label;
         Type(String label) { this.label = label; }
     }

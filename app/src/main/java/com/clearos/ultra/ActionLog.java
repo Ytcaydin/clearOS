@@ -29,7 +29,7 @@ public final class ActionLog {
     }
     /** Actions whose logged size is space actually given back to the phone. */
     private static final java.util.Set<String> FREEING=new java.util.HashSet<>(java.util.Arrays.asList(
-            "Kalıcı silme","Fotoğraf silme","Mesajlaşma medyası silme","Uygulama kaldırma","İz temizliği","Kalıntı silme"));
+            "Kalıcı silme","Fotoğraf silme","Mesajlaşma medyası silme","Uygulama kaldırma","İz temizliği","Kalıntı silme","APK temizliği"));
     private static final java.util.regex.Pattern SIZE=java.util.regex.Pattern.compile("(\\d+(?:[.,]\\d+)?) (B|KB|MB|GB|TB)(?![A-Za-z])");
     static long parseBytes(String text){
         java.util.regex.Matcher m=SIZE.matcher(text);if(!m.find())return 0;

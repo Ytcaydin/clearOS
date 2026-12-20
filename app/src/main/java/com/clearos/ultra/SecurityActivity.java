@@ -113,6 +113,14 @@ public final class SecurityActivity extends Activity {
         add(ModernUi.muted(this,ultra?"Ultra Mod bağlı: izinleri bu ekrandan tek dokunuşla geri alabilirsin."
                 :"Ultra Mod bağlı değil: izin geri alma için uygulamanın sistem ayarları açılır.",11),12);
 
+        add(ModernUi.actionCard(this,"◷","İzin kullanım geçmişi","Mikrofon, kamera, konum ve panoyu kim ne zaman kullandı",
+                ()->startActivity(new Intent(this,PermissionUsageActivity.class))),12);
+        add(ModernUi.actionCard(this,"◇","APK dosyaları","Kurmadan önce kontrol et · kurulu olanların kopyalarını sil",
+                ()->startActivity(new Intent(this,ApkCheckActivity.class))),0);
+        add(ModernUi.actionCard(this,"⌛","Kullanılmazsa izinleri kaldır",ultra?"Tüm uygulamalarda tek seferde aç (Ultra Mod)"
+                        :"Tüm uygulamalarda açmak için Ultra Mod gerekir",
+                ()->{if(ultra)confirmAutoRevoke();else startActivity(new Intent(this,DeviceToolsActivity.class).putExtra("section","ultra"));}),0);
+
         // Options
         CheckBox watch=check("Yeni kurulan uygulamaları incele ve bildir",InstallWatchService.enabled(this));
         watch.setOnClickListener(v->{InstallWatchService.setEnabled(this,watch.isChecked());});
@@ -185,6 +193,44 @@ public final class SecurityActivity extends Activity {
         return row;
     }
 
+    /** Turns on Android's "remove permissions if app is unused" for every user app except protected and trusted ones. */
+    private void confirmAutoRevoke(){
+        if(busy)return;
+        java.util.Set<String> keep=AppInsights.protectedPackages(this);keep.addAll(SecurityScan.trusted(this));
+        List<SecurityScan.AppRisk> list=new ArrayList<>();
+        for(SecurityScan.AppRisk a:apps)if(!a.system&&!keep.contains(a.packageName))list.add(a);
+        if(list.isEmpty())return;
+        new AlertDialog.Builder(this).setTitle("Kullanılmazsa izinleri kaldır")
+                .setMessage("Android, birkaç ay açılmayan uygulamaların izinlerini kendisi geri alır ve onları uyku moduna koyar. "
+                        +"Bu ayar bazı uygulamalarda kapalı geliyor.\n\n"+list.size()+" uygulamada açılacak. Klavye, ana ekran, "
+                        +"varsayılan SMS/telefon/tarayıcı, erişilebilirlik hizmetleri ve güvendiğin uygulamalar hariç tutulur.")
+                .setNegativeButton("Vazgeç",null)
+                .setPositiveButton("Aç",(d,w)->runAutoRevoke(list)).show();
+    }
+    private void runAutoRevoke(List<SecurityScan.AppRisk> list){
+        busy=true;UltraAccess access=new UltraAccess(this);
+        TextView[] status=new TextView[1];
+        AlertDialog progress=ModernUi.progressDialog(this,"Ayarlanıyor",status);
+        io.execute(()->{
+            int ok=0;List<String> fails=new ArrayList<>();
+            for(int i=0;i<list.size();i++){
+                SecurityScan.AppRisk a=list.get(i);int n=i+1;
+                runOnUiThread(()->{if(status[0]!=null)status[0].setText(n+" / "+list.size()+"\n"+a.name);});
+                UltraAccess.Shell r=access.packageCommand("appops","set","--uid",a.packageName,"AUTO_REVOKE_PERMISSIONS_IF_UNUSED","allow");
+                if(!r.ok)r=access.packageCommand("appops","set",a.packageName,"AUTO_REVOKE_PERMISSIONS_IF_UNUSED","allow");
+                if(r.ok)ok++;else{fails.add(a.name+": "+r.text.replace('\n',' '));
+                    if(i==0&&r.text.toLowerCase(java.util.Locale.ROOT).contains("unknown"))break;} // op missing on this Android
+            }
+            int done=ok;
+            ActionLog.add(this,"Otomatik izin sıfırlama",done+" uygulamada açıldı"+(fails.isEmpty()?"":" · "+fails.size()+" başarısız"));
+            runOnUiThread(()->{busy=false;try{if(progress.isShowing())progress.dismiss();}catch(RuntimeException ignored){}
+                if(isDestroyed())return;
+                new AlertDialog.Builder(this).setTitle("Tamamlandı")
+                        .setMessage(done+" uygulamada açıldı."+(fails.isEmpty()?"":"\n\nYapılamayanlar:\n"
+                                +String.join("\n",fails.subList(0,Math.min(fails.size(),15)))))
+                        .setPositiveButton("Tamam",null).show();});
+        });
+    }
     private void toggleTrust(SecurityScan.AppRisk a){
         boolean now=!a.trusted;
         new AlertDialog.Builder(this).setTitle(a.name)

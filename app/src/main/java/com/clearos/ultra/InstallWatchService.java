@@ -32,7 +32,7 @@ import java.util.concurrent.Future;
  */
 public final class InstallWatchService extends JobService {
     private static final int JOB_ID=303010;
-    private static final String CHANNEL="install_watch";
+    private static final String CHANNEL="install_watch",CHANNEL_UPDATE="permission_update";
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private Future<?> task;
 
@@ -70,19 +70,69 @@ public final class InstallWatchService extends JobService {
         PackageManager pm=c.getPackageManager();
         ChangedPackages changed=pm.getChangedPackages(seq);
         List<String> fresh=new ArrayList<>();
+        java.util.Map<String,java.util.Set<String>> gained=new java.util.LinkedHashMap<>();
+        SharedPreferences snap=c.getSharedPreferences("perm_snapshot",0);
+        boolean seeded=snap.getBoolean("_seeded",false);
+        if(!seeded){seedSnapshot(c);seeded=true;}
         if(changed!=null){
+            SharedPreferences.Editor se=snap.edit();
             for(String pkg:changed.getPackageNames()){
                 if(pkg.equals(c.getPackageName()))continue;
-                try{PackageInfo pi=pm.getPackageInfo(pkg,0);
+                try{PackageInfo pi=pm.getPackageInfo(pkg,PackageManager.GET_PERMISSIONS);
                     boolean system=pi.applicationInfo!=null&&(pi.applicationInfo.flags&android.content.pm.ApplicationInfo.FLAG_SYSTEM)!=0;
+                    java.util.Set<String> now2=SecurityScan.requestedGroups(pi);
+                    String before=snap.getString(pkg,null);
                     if(!system&&since>0&&pi.firstInstallTime>=since)fresh.add(pkg);
-                }catch(PackageManager.NameNotFoundException ignored){}
+                    else if(!system&&before!=null&&pi.lastUpdateTime>=since){
+                        java.util.Set<String> added=new java.util.TreeSet<>(now2);
+                        if(!before.isEmpty())added.removeAll(java.util.Arrays.asList(before.split(",")));
+                        if(!added.isEmpty())gained.put(pkg,added);
+                    }
+                    se.putString(pkg,String.join(",",now2));
+                }catch(PackageManager.NameNotFoundException e){se.remove(pkg);}
             }
+            se.apply();
             p.edit().putInt("seq",changed.getSequenceNumber()).apply();
         }
         p.edit().putInt("boot",boot).putLong("checked",now).apply();
         if(since==0)return; // first run: remember the starting point only
         for(String pkg:fresh)report(c,pkg);
+        for(java.util.Map.Entry<String,java.util.Set<String>> e:gained.entrySet())reportUpdate(c,e.getKey(),e.getValue());
+    }
+
+    /** What every user app asks for today, so the next update can be compared. */
+    @SuppressWarnings("deprecation")
+    static void seedSnapshot(Context c){
+        SharedPreferences.Editor se=c.getSharedPreferences("perm_snapshot",0).edit();
+        for(PackageInfo pi:c.getPackageManager().getInstalledPackages(PackageManager.GET_PERMISSIONS)){
+            if(pi.applicationInfo==null||(pi.applicationInfo.flags&android.content.pm.ApplicationInfo.FLAG_SYSTEM)!=0)continue;
+            se.putString(pi.packageName,String.join(",",SecurityScan.requestedGroups(pi)));
+        }
+        se.putBoolean("_seeded",true).apply();
+    }
+
+    private static void reportUpdate(Context c,String pkg,java.util.Set<String> added){
+        String name=pkg;
+        try{CharSequence l=c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(pkg,0));if(l!=null)name=l.toString();}
+        catch(Exception ignored){}
+        List<String> labels=new ArrayList<>();for(String k:added)labels.add(SecurityScan.groupLabel(k));
+        String text="Güncellemeyle yeni izin istiyor: "+String.join(", ",labels);
+        ActionLog.add(c,"Güncelleme izni",name+" · "+String.join(", ",labels));
+        if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return;
+        NotificationManager nm=c.getSystemService(NotificationManager.class);
+        if(nm==null)return;
+        NotificationChannel ch=new NotificationChannel(CHANNEL_UPDATE,"Güncellemede yeni izinler",NotificationManager.IMPORTANCE_DEFAULT);
+        ch.setDescription("Bir uygulama güncellendikten sonra yeni hassas izin istemeye başlarsa haber verir");
+        nm.createNotificationChannel(ch);
+        PendingIntent open=PendingIntent.getActivity(c,pkg.hashCode()+1,
+                new Intent(c,AppSecurityActivity.class).putExtra("package",pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+        nm.notify(JOB_ID+20000+Math.abs(pkg.hashCode()%10000),new Notification.Builder(c,CHANNEL_UPDATE)
+                .setSmallIcon(R.drawable.ic_clearos_status)
+                .setContentTitle(name+" yeni izin istiyor")
+                .setContentText(String.join(", ",labels))
+                .setStyle(new Notification.BigTextStyle().bigText(text+"\nİzin verilmiş mi görmek ve kapatmak için dokun."))
+                .setAutoCancel(true).setContentIntent(open).build());
     }
 
     private static void report(Context c,String pkg){

@@ -87,7 +87,7 @@ public final class MainActivity extends Activity {
         LinearLayout header=ModernUi.column(this);
         header.setPadding(ModernUi.dp(this,22),ModernUi.dp(this,20),ModernUi.dp(this,22),ModernUi.dp(this,16));
         title=ModernUi.pageTitle(this,"ClearOS");header.addView(title);
-        header.addView(ModernUi.label(this,"V6.0 · Çevrimdışı · Temizlik ve güvenlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
+        header.addView(ModernUi.label(this,"V6.1 · Çevrimdışı · Temizlik ve güvenlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
         root.addView(header);
         scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);
         content=ModernUi.column(this);content.setPadding(ModernUi.dp(this,18),0,ModernUi.dp(this,18),ModernUi.dp(this,24));
@@ -550,7 +550,7 @@ public final class MainActivity extends Activity {
                 "Bu sayılar son taramadaki inceleme adaylarıdır; tüm galeri boyutu değildir.",11),9);
         add(ModernUi.actionCard(this,"▤","Büyük dosyaları incele","Son taramanın büyük dosyalarını filtrele",
                 ()->{filter=SafeScanner.Type.LARGE;change(1);}),17);
-        add(ModernUi.actionCard(this,"▣","Benzer / bulanık fotoğraflar","Görüntü karşılaştırması · Otomatik silme yok",
+        add(ModernUi.actionCard(this,"▣","Benzer / bulanık / karanlık fotoğraflar","Görüntü karşılaştırması · Otomatik silme yok",
                 ()->startActivity(new Intent(this,MediaReviewActivity.class).putExtra("section","photos"))),9);
         add(ModernUi.actionCard(this,"▸","Fotoğraf ve video sıkıştırma","Orijinali koruyarak daha küçük kopya üret",
                 ()->startActivity(new Intent(this,MediaReviewActivity.class).putExtra("section","compress"))),9);
@@ -618,8 +618,12 @@ public final class MainActivity extends Activity {
                 ()->startActivity(new Intent(this,FirewallActivity.class))),9);
         add(ModernUi.actionCard(this,"▮","Pil ve veri kullanımı","Uygulama başına internet, pil ve ekran süresi",
                 ()->startActivity(new Intent(this,AppImpactActivity.class))),9);
-        add(ModernUi.actionCard(this,"⚿","Fotoğraf kasası","Şifreli, parmak iziyle açılır, galeride görünmez",
+        add(ModernUi.actionCard(this,"⚿","Fotoğraf kasası","Şifreli, parmak iziyle açılır, galeride görünmez · yedeklenebilir",
                 ()->startActivity(new Intent(this,VaultActivity.class))),9);
+        add(ModernUi.actionCard(this,"◷","İzin kullanım geçmişi","Mikrofon, kamera, konum ve panoyu kim ne zaman kullandı",
+                ()->startActivity(new Intent(this,PermissionUsageActivity.class))),9);
+        add(ModernUi.actionCard(this,"◇","APK dosyaları","Kurmadan önce kontrol et · gereksiz kopyaları sil",
+                ()->startActivity(new Intent(this,ApkCheckActivity.class))),9);
         section("Yönetim araçları","Önce güvenlik, sonra depolama tasarrufu",24);
         add(ModernUi.actionCard(this,"♻","Karantina & kurtarma","Toplu seçim, geri yükleme, kalıcı silme",
                 ()->startActivity(new Intent(this,QuarantineActivity.class))),15);

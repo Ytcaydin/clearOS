@@ -116,10 +116,15 @@ public final class UltraAccess {
      * Battery use since the last full charge (dumpsys batterystats). The dump is several MB on a
      * busy phone, so it gets its own large buffer. Read-only.
      */
-    public Shell batteryStats() {
+    public Shell batteryStats() {return dump("batterystats","--charged");}
+    /** Large read-only system dumps: only "batterystats" and "appops". */
+    public Shell dump(String service,String... args) {
         if(!approved())return new Shell(false,"Shizuku çalışmıyor veya izin yok");
+        if(!service.equals("batterystats")&&!service.equals("appops"))return new Shell(false,"İzin verilmeyen komut");
+        for(String x:args)if(!x.matches("[A-Za-z0-9._-]+"))return new Shell(false,"Geçersiz argüman");
+        String[] cmd=new String[args.length+2];cmd[0]="/system/bin/dumpsys";cmd[1]=service;System.arraycopy(args,0,cmd,2,args.length);
         try{
-            Run r=run(newProcessMethod(),new String[]{"/system/bin/dumpsys","batterystats","--charged"},60_000,8*1024*1024);
+            Run r=run(newProcessMethod(),cmd,60_000,8*1024*1024);
             if(!r.started)return new Shell(false,r.error==null?"Başlatılamadı":describe(r.error));
             if(r.timedOut)return new Shell(false,"Zaman aşımı");
             return new Shell(r.code==0,r.out.toString());

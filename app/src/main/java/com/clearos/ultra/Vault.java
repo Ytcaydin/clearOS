@@ -109,8 +109,12 @@ public final class Vault {
             while((n=in.read(buf))>0){total+=n;if(total>MAX_BYTES)throw new IOException("Dosya çok büyük");b.write(buf,0,n);}
             data=b.toByteArray();
         }
-        it.size=data.length;
-        it.taken=takenDate(c,src);
+        return addBytes(c,it.name,it.mime,takenDate(c,src),it.added,data);
+    }
+    /** Stores bytes that are already in memory (new picture or a backup being restored). */
+    public static Item addBytes(Context c,String name,String mime,long taken,long added,byte[] data) throws Exception {
+        Item it=new Item();it.id=UUID.randomUUID().toString();
+        it.name=name;it.mime=mime;it.taken=taken;it.added=added>0?added:System.currentTimeMillis();it.size=data.length;
         byte[] thumb=thumbnail(data,360);
         if(thumb==null)throw new IOException("Resim olarak açılamadı");
 

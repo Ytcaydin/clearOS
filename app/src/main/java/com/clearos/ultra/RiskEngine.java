@@ -9,7 +9,7 @@ public final class RiskEngine {
         public final String label; Level(String label){this.label=label;}}
     public static Level risk(SafeScanner.Candidate c) {
         String p=c.file.getAbsolutePath().toLowerCase(Locale.ROOT).replace('\\','/');
-        if (c.type==SafeScanner.Type.SIMILAR||c.type==SafeScanner.Type.BLURRY
+        if (c.type==SafeScanner.Type.SIMILAR||c.type==SafeScanner.Type.BLURRY||c.type==SafeScanner.Type.DARK
                 ||c.type==SafeScanner.Type.MESSENGER||c.type==SafeScanner.Type.SCREENSHOT) return Level.HIGH;
         if(p.contains("/dcim/")||p.contains("/documents/")||p.contains("/pictures/")
                 ||p.contains("/android/media/")) return Level.HIGH;
