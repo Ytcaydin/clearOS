@@ -1,6 +1,6 @@
-# ClearOS Ultra V5.0.0 RC2
+# ClearOS Ultra 6.1.0
 
-Kişisel, çevrimdışı Android depolama yönetimi uygulaması. **Bu paket bir kaynak kodu sürüm adayıdır; gerçek Android APK derlemesi veya cihaz testi tamamlanmış değildir.**
+Kişisel, çevrimdışı Android depolama yönetimi ve güvenlik uygulaması. APK her push'ta GitHub Actions ile derlenir (**Actions → son çalıştırma → Artifacts → ClearOS-debug-apk**). Sürüm notları: `CHANGELOG.md`.
 
 ## Bu pakette mevcut olanlar
 
@@ -34,4 +34,4 @@ Paket kimliği `com.clearos.ultra`; karantina klasörü `.ClearOS_Quarantine` ol
 - `DEVICE-TEST-CHECKLIST.md`: telefonda güvenli doğrulama adımları.
 - `ROADMAP-STATUS.md`: tamamlananlar, kısmen uygulananlar ve kalan işler.
 
-JDK masaüstü testleri geçti, ancak bu çalışma ortamında **Android SDK ve Gradle yok; APK derlenemedi.** Media3, Shizuku, Android 11–16 cihaz testleri ve Material 3 bileşenlerine tam geçiş henüz doğrulanmadı/tamamlanmadı.
+APK derlemesi GitHub Actions'ta doğrulanır. Media3, Shizuku, Android 11–16 cihaz testleri ve Material 3 bileşenlerine tam geçiş henüz doğrulanmadı/tamamlanmadı.

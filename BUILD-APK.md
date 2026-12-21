@@ -1,13 +1,13 @@
-# ClearOS Ultra V5.0.0 RC2 — APK oluşturma
+# ClearOS Ultra — APK oluşturma
 
-Kaynak pakette APK bulunmaz. **Bu ortamda Android SDK ve Gradle olmadığı için APK burada derlenip doğrulanamadı.**
+Depoda APK bulunmaz; her push'ta GitHub Actions derler.
 
 ## GitHub Actions (önerilen)
 
 1. Bu klasörün *içindekileri* bir GitHub deposunun ana dizinine yükle; `.github/workflows/android.yml` kökte olmalı.
-2. GitHub → **Actions → ClearOS Ultra 5.0 RC2 Android APK** → **Run workflow** (veya repoya push yap).
+2. GitHub → **Actions → ClearOS Ultra Android APK** → **Run workflow** (veya repoya push yap).
 3. Workflow JDK 17, Android API 36, Gradle 8.13 ile beş JVM testini, kalite denetimini, 10.000 dosyalık duman testini ve `assembleDebug` adımını çalıştırır.
-4. Yeşil tamamlanırsa **Artifacts → ClearOS-Ultra-v5-rc2-debug-apk** arşivinden `app-debug.apk` dosyasını indir.
+4. Yeşil tamamlanırsa **Artifacts → ClearOS-debug-apk** arşivinden `app-debug.apk` dosyasını indir.
 5. APK'nın kurulduğunu ve karantina işlemlerini yalnızca test dosyalarında doğrula.
 
 ## CircleCI
