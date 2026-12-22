@@ -65,6 +65,25 @@ jobs:
       - name: Debug APK derle
         run: ./gradlew --no-daemon --stacktrace assembleDebug
 
+      - name: Android Lint (statik analiz, bilgi amaçlı)
+        continue-on-error: true
+        run: |
+          ./gradlew --no-daemon lintDebug -Pandroid.lint.abortOnError=false || true
+          R=$(ls app/build/reports/lint-results-debug.txt app/build/intermediates/lint_intermediate_text_report/debug/*/lint-results-debug.txt 2>/dev/null | head -1)
+          if [ -n "$R" ]; then
+            echo "===== LINT ÖZET ====="; tail -3 "$R"
+            echo "===== LINT HATA VE UYARILAR ====="; grep -E ": (Error|Warning):" "$R" | sed 's|.*/app/src/main/||' | head -400
+          else echo "Lint raporu bulunamadı"; fi
+
+      - name: Lint raporunu yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClearOS-lint
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: İmzayı göster
         run: |
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/*.apk | grep -E "SHA-256|DN"

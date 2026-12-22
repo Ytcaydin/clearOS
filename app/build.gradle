@@ -3,6 +3,12 @@ plugins {
 }
 
 android {
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+        textReport true
+        textOutput file('build/reports/lint-results-debug.txt')
+    }
     namespace 'com.clearos.ultra'
     compileSdk 36
 
