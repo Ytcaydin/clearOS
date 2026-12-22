@@ -1,5 +1,9 @@
 # Sürüm Geçmişi
 
+## 6.1.4 (dördüncü inceleme düzeltmeleri)
+- Pil ve veri kullanımı / İzin kullanım geçmişi: bir uygulamaya girip geri dönünce liste baştan okunmuyor; kaydırma yeri korunuyor, veriler 2 dakikadan eskiyse yenileniyor. Yeni yüklemede ekran en üstten başlıyor (önceden ortadan açılıp üstteki özet görünmeyebiliyordu). Ultra Mod açıkken her dönüşte birkaç MB'lık pil dökümünün yeniden okunması da kalktı.
+- APK dosyaları: silinemeyen dosya olursa kaç tane olduğu söyleniyor.
+
 ## 6.1.3 (üçüncü inceleme düzeltmeleri)
 - İnternet engelleme: engelleme açık ama VPN çalışmıyorsa (başka VPN açıldı, ClearOS güncellendi) "Yeniden başlat" düğmesi çıkıyor; önceden yalnızca "Engellemeyi kapat" görünüyordu.
 - İnternet engelleme: bir uygulamayı işaretlemek arama kutusunu ve klavyeyi kapatmıyor; liste yerinde güncelleniyor.

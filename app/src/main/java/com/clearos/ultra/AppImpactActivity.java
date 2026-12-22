@@ -45,11 +45,15 @@ public final class AppImpactActivity extends Activity {
         root.setOnApplyWindowInsetsListener((v,w)->{Insets b=w.getInsets(WindowInsets.Type.systemBars());
             root.setPadding(ModernUi.dp(this,18)+b.left,ModernUi.dp(this,18)+b.top,ModernUi.dp(this,18)+b.right,b.bottom);return w;});
         root.addView(ModernUi.header(this,"Pil ve veri kullanımı","Hangi uygulama ne kadar internet, pil ve ekran süresi harcıyor"));
-        ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         content=ModernUi.column(this);content.setPadding(0,ModernUi.dp(this,14),0,ModernUi.dp(this,25));scroll.addView(content);
         setContentView(root);
     }
-    @Override protected void onResume(){super.onResume();if(!loading)load();}
+    private ScrollView scroll;
+    private long loadedAt;
+    /** Coming back from an app's page keeps the list and its scroll position; data older than 2 minutes is reread. */
+    @Override protected void onResume(){super.onResume();
+        if(!loading&&(report==null||System.currentTimeMillis()-loadedAt>120_000))load();}
     @Override protected void onDestroy(){io.shutdownNow();super.onDestroy();}
     private void add(View v,int top){content.addView(v,ModernUi.space(this,-1,-2,top));}
 
@@ -69,7 +73,8 @@ public final class AppImpactActivity extends Activity {
             AppImpact.Report r=AppImpact.build(this,start,end,true,access);
             PackageManager pm=getPackageManager();Map<String,Drawable> pics=new HashMap<>();
             for(AppImpact.Usage u:r.apps)if(u.packageName!=null)try{pics.put(u.packageName,pm.getApplicationIcon(u.packageName));}catch(Exception ignored){}
-            runOnUiThread(()->{loading=false;if(isDestroyed())return;report=r;icons.clear();icons.putAll(pics);render();});
+            runOnUiThread(()->{loading=false;if(isDestroyed())return;report=r;loadedAt=System.currentTimeMillis();
+                icons.clear();icons.putAll(pics);render();scroll.post(()->scroll.scrollTo(0,0));});
         });
     }
 

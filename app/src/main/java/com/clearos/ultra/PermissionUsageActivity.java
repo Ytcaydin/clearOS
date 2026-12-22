@@ -48,11 +48,15 @@ public final class PermissionUsageActivity extends Activity {
         root.setOnApplyWindowInsetsListener((v,w)->{Insets b=w.getInsets(WindowInsets.Type.systemBars());
             root.setPadding(ModernUi.dp(this,18)+b.left,ModernUi.dp(this,18)+b.top,ModernUi.dp(this,18)+b.right,b.bottom);return w;});
         root.addView(ModernUi.header(this,"İzin kullanım geçmişi","Mikrofonu, kamerayı, konumu ve panoyu hangi uygulama ne zaman kullandı"));
-        ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         content=ModernUi.column(this);content.setPadding(0,ModernUi.dp(this,14),0,ModernUi.dp(this,25));scroll.addView(content);
         setContentView(root);
     }
-    @Override protected void onResume(){super.onResume();if(!loading)load();}
+    private ScrollView scroll;
+    private long loadedAt;
+    /** Reread only when stale, so coming back from an app's page keeps the list and scroll position. */
+    @Override protected void onResume(){super.onResume();
+        if(!loading&&(loadedAt==0||System.currentTimeMillis()-loadedAt>120_000))load();}
     @Override protected void onDestroy(){io.shutdownNow();super.onDestroy();}
     private void add(View v,int top){content.addView(v,ModernUi.space(this,-1,-2,top));}
 
@@ -86,7 +90,8 @@ public final class PermissionUsageActivity extends Activity {
                 }catch(Exception ex){n.put(e.packageName,e.packageName);sys.put(e.packageName,true);}
             }
             String err=found.isEmpty()&&!r.ok?r.text:null;
-            runOnUiThread(()->{loading=false;if(isDestroyed())return;
+            runOnUiThread(()->{loading=false;if(isDestroyed())return;loadedAt=System.currentTimeMillis();
+                scroll.post(()->scroll.scrollTo(0,0));
                 events=found;names.clear();names.putAll(n);system.clear();system.putAll(sys);icons.clear();icons.putAll(pics);
                 error=err;render();});
         });

@@ -222,6 +222,9 @@ public final class ApkCheckActivity extends Activity {
                     int ok=0;long freed=0;
                     for(Apk a:list){long len=a.file.length();if(a.file.delete()){ok++;freed+=len;apks.remove(a);}}
                     ActionLog.add(this,"APK temizliği",ok+" dosya silindi · "+ModernUi.bytes(freed));
+                    if(ok<list.size())new AlertDialog.Builder(this).setTitle("Bazı dosyalar silinemedi")
+                            .setMessage((list.size()-ok)+" dosya silinemedi (salt okunur konum veya başka bir uygulamanın klasörü).")
+                            .setPositiveButton("Tamam",null).show();
                     render();
                 }).show();
     }
