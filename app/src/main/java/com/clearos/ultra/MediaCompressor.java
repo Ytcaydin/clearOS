@@ -35,6 +35,7 @@ import java.io.IOException;
 import java.util.Collections;
 
 /** Compression produces a separate verified copy. Source is never removed/replaced. */
+@androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
 public final class MediaCompressor {
     private MediaCompressor() {}
     public interface Listener {void success(String message);void error(String message);}

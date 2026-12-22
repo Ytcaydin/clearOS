@@ -1,5 +1,10 @@
 # Sürüm Geçmişi
 
+## 6.1.5 (Android Lint taraması)
+- Derlemeye Android Lint statik analizi eklendi; rapor her derlemede "ClearOS-lint" olarak indirilebilir.
+- Gizlilik: Android 12+ "yeni telefona aktarma" sırasında ClearOS verileri (ayarlar, kayıtlar, kasa dosyaları) artık kopyalanmıyor; önceden yalnızca bulut yedeği kapalıydı. Kasayı taşımak için kasanın kendi parolalı yedeğini kullan.
+- Video sıkıştırmanın kullandığı Media3 kitaplığının deneysel parçaları doğru işaretlendi (Lint'in 27 hatası).
+
 ## 6.1.4 (dördüncü inceleme düzeltmeleri)
 - Pil ve veri kullanımı / İzin kullanım geçmişi: bir uygulamaya girip geri dönünce liste baştan okunmuyor; kaydırma yeri korunuyor, veriler 2 dakikadan eskiyse yenileniyor. Yeni yüklemede ekran en üstten başlıyor (önceden ortadan açılıp üstteki özet görünmeyebiliyordu). Ultra Mod açıkken her dönüşte birkaç MB'lık pil dökümünün yeniden okunması da kalktı.
 - APK dosyaları: silinemeyen dosya olursa kaç tane olduğu söyleniyor.
