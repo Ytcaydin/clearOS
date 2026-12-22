@@ -55,7 +55,8 @@ public final class FirewallService extends VpnService {
             byte[] buf=new byte[32767];
             // Non-blocking tunnel: drain what has queued up, then sleep. Packets are simply dropped;
             // when the queue is full the kernel drops them too, so a slow reader costs nothing.
-            try(FileInputStream in=new FileInputStream(mine.getFileDescriptor())){
+            FileInputStream in=new FileInputStream(mine.getFileDescriptor());
+            try{
                 while(!Thread.currentThread().isInterrupted()){
                     int n;
                     try{n=in.read(buf);}catch(java.io.IOException e){if(Thread.currentThread().isInterrupted())break;n=0;}

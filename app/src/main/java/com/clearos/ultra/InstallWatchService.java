@@ -96,8 +96,10 @@ public final class InstallWatchService extends JobService {
         }
         p.edit().putInt("boot",boot).putLong("checked",now).apply();
         if(since==0)return; // first run: remember the starting point only
-        for(String pkg:fresh)report(c,pkg);
-        for(java.util.Map.Entry<String,java.util.Set<String>> e:gained.entrySet())reportUpdate(c,e.getKey(),e.getValue());
+        java.util.Set<String> trusted=SecurityScan.trusted(c);
+        for(String pkg:fresh)if(!trusted.contains(pkg))report(c,pkg);
+        for(java.util.Map.Entry<String,java.util.Set<String>> e:gained.entrySet())
+            if(!trusted.contains(e.getKey()))reportUpdate(c,e.getKey(),e.getValue());
     }
 
     /** What every user app asks for today, so the next update can be compared. */

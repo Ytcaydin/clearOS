@@ -42,14 +42,16 @@ public final class VaultActivity extends Activity {
     private boolean unlocked,stayUnlocked,busy;
     private List<Vault.Item> items=new ArrayList<>();
     private static final int PAGE=60;
-    private int shownCount=PAGE;
+    private int page;
     /** Decoded thumbnails, capped at ~24 MB; emptied whenever the vault locks. */
     private final android.util.LruCache<String,Bitmap> thumbs=new android.util.LruCache<String,Bitmap>(24*1024*1024){
         @Override protected int sizeOf(String k,Bitmap b){return b.getByteCount();}
     };
     private Bitmap thumb(Vault.Item it){
         Bitmap b=thumbs.get(it.id);
-        if(b==null&&it.thumbJpeg!=null){b=android.graphics.BitmapFactory.decodeByteArray(it.thumbJpeg,0,it.thumbJpeg.length);
+        if(b==null&&it.thumbJpeg!=null){android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();
+            o.inPreferredConfig=Bitmap.Config.RGB_565;
+            b=android.graphics.BitmapFactory.decodeByteArray(it.thumbJpeg,0,it.thumbJpeg.length,o);
             if(b!=null)thumbs.put(it.id,b);}
         return b;
     }
@@ -69,7 +71,7 @@ public final class VaultActivity extends Activity {
     @Override protected void onResume(){super.onResume();
         if(!unlocked){lockedView();if(!busy)authenticate(this::load);}}
     @Override protected void onStop(){super.onStop();
-        if(!stayUnlocked&&!isChangingConfigurations()){unlocked=false;items=new ArrayList<>();thumbs.evictAll();shownCount=PAGE;content.removeAllViews();}}
+        if(!stayUnlocked&&!isChangingConfigurations()){unlocked=false;items=new ArrayList<>();thumbs.evictAll();page=0;content.removeAllViews();}}
     @Override protected void onDestroy(){io.shutdownNow();super.onDestroy();}
     private void add(View v,int top){content.addView(v,ModernUi.space(this,-1,-2,top));}
 
@@ -79,7 +81,7 @@ public final class VaultActivity extends Activity {
         Button open=ModernUi.button(this,"Kilidi aç",true);open.setOnClickListener(v->authenticate(this::load));add(open,16);
         add(ModernUi.muted(this,"Önemli: kasa yalnızca bu telefonda ve ClearOS'un içinde durur. ClearOS'u kaldırırsan veya "
                 +"telefonun ekran kilidini (PIN/desen/parola) tamamen kapatırsan kasadaki fotoğraflar kalıcı olarak açılamaz hale gelir. "
-                +"Önce \"Tümünü geri yükle\" ile galeriye çıkar.",11),18);
+                +"Bunu yapmadan önce kasayı açıp \"Yedekle\" ile parolalı bir yedek al ya da \"Tümünü geri yükle\" ile galeriye çıkar.",11),18);
     }
 
     private void authenticate(Runnable after){authenticate(after,null);}
@@ -127,7 +129,9 @@ public final class VaultActivity extends Activity {
     private void load(){
         content.removeAllViews();add(ModernUi.muted(this,"Kasa açılıyor…",13),8);
         @SuppressWarnings("unchecked") List<Vault.Item>[] box=new List[1];
-        guarded(()->{Vault.prepare();box[0]=Vault.list(this);},()->{if(box[0]!=null)items=box[0];render();});
+        guarded(()->{Vault.prepare();box[0]=Vault.list(this);},()->{
+            if(!unlocked){lockedView();return;} // locked again while loading
+            if(box[0]!=null)items=box[0];render();});
     }
 
     private void render(){
@@ -143,21 +147,24 @@ public final class VaultActivity extends Activity {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);lp.leftMargin=ModernUi.dp(this,8);
         acts.addView(lock,lp);add(acts,16);
         addB.setOnClickListener(v->pick());
-        lock.setOnClickListener(v->{unlocked=false;items=new ArrayList<>();thumbs.evictAll();shownCount=PAGE;lockedView();});
+        lock.setOnClickListener(v->{unlocked=false;items=new ArrayList<>();thumbs.evictAll();page=0;lockedView();});
 
         int cols=3,gap=ModernUi.dp(this,6);
         int width=getResources().getDisplayMetrics().widthPixels-ModernUi.dp(this,36);
         int cell=(width-gap*(cols-1))/cols;
         LinearLayout row=null;
-        int visible=Math.min(items.size(),shownCount);
-        for(int i=0;i<visible;i++){
-            if(i%cols==0){row=ModernUi.row(this);add(row,i==0?18:6);}
+        int pages=Math.max(1,(items.size()+PAGE-1)/PAGE);if(page>=pages)page=pages-1;
+        int from=page*PAGE,to=Math.min(items.size(),from+PAGE);
+        if(Vault.damaged>0)add(ModernUi.muted(this,Vault.damaged+" fotoğrafın bilgi dosyası okunamadı; fotoğrafın kendisi "
+                +"\"kurtarilan_…\" adıyla listede. Geri yükleyebilirsin.",11),12);
+        for(int i=from;i<to;i++){
+            if((i-from)%cols==0){row=ModernUi.row(this);add(row,i==from?18:6);}
             Vault.Item it=items.get(i);
             ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             Bitmap tb=thumb(it);if(tb!=null)iv.setImageBitmap(tb);
             iv.setBackground(ModernUi.shape(this,ModernUi.PANEL2,6));iv.setClipToOutline(true);
             iv.setContentDescription(it.name);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(cell,cell);if(i%cols!=0)p.leftMargin=gap;
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(cell,cell);if((i-from)%cols!=0)p.leftMargin=gap;
             row.addView(iv,p);
             iv.setOnClickListener(v->view(it));
         }
@@ -167,9 +174,17 @@ public final class VaultActivity extends Activity {
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);bp.leftMargin=ModernUi.dp(this,8);
         backup.addView(imp,bp);add(backup,8);
         exp.setOnClickListener(v->startExport());imp.setOnClickListener(v->startImport());
-        if(items.size()>visible){
-            Button more=ModernUi.button(this,"Daha fazla göster ("+(items.size()-visible)+")",false);
-            more.setOnClickListener(v->{shownCount+=PAGE;render();});add(more,12);
+        if(pages>1){
+            LinearLayout nav=ModernUi.row(this);
+            Button prev=ModernUi.button(this,"Önceki",false),next=ModernUi.button(this,"Sonraki",false);
+            prev.setEnabled(page>0);next.setEnabled(page<pages-1);
+            nav.addView(prev,new LinearLayout.LayoutParams(0,ModernUi.dp(this,44),1));
+            TextView label=ModernUi.muted(this,(page+1)+" / "+pages,12);label.setGravity(android.view.Gravity.CENTER);
+            nav.addView(label,new LinearLayout.LayoutParams(ModernUi.dp(this,72),-2));
+            nav.addView(next,new LinearLayout.LayoutParams(0,ModernUi.dp(this,44),1));
+            prev.setOnClickListener(v->{page--;thumbs.evictAll();render();});
+            next.setOnClickListener(v->{page++;thumbs.evictAll();render();});
+            add(nav,12);
         }
         if(items.isEmpty())add(ModernUi.muted(this,"Kasa boş. \"Fotoğraf ekle\" ile seçtiğin fotoğraflar şifrelenip buraya taşınır; "
                 +"istersen galerideki orijinalleri sileriz.",12),18);

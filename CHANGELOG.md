@@ -1,5 +1,14 @@
 # Sürüm Geçmişi
 
+## 6.1.2 (ikinci inceleme düzeltmeleri)
+- Fotoğraf kasası: tek bir bozuk bilgi dosyası artık bütün kasayı kilitlemiyor; diğer fotoğraflar açılır, bilgisi okunamayan fotoğraf "kurtarilan_…" adıyla listelenir ve geri yüklenebilir. Ekleme sırasında yarıda kalan fotoğraflar da görünür hale geldi.
+- Fotoğraf kasası: geri yüklemede galeri kaydı tamamlanmazsa kasadaki kopya silinmiyor (önceden fotoğraf gizli kalıp 7 gün sonra Android tarafından silinebilirdi). Dosya türü belirsizse gerçek resim türü okunarak kaydediliyor.
+- Fotoğraf kasası: küçük resimler sayfalara (Önceki / Sonraki) bölündü ve yarı bellekle çiziliyor; ne kadar sayfa gezilirse gezilsin bellek kullanımı sabit kalıyor.
+- Fotoğraf kasası: yüklenirken kilitlenirse ekran "Kasa açılıyor…" yazısında takılı kalmıyor; kilitli ekrandaki uyarı yedek almayı da öneriyor.
+- Yeni kurulum ve güncelleme bildirimleri güvendiğin uygulamalar için gönderilmiyor.
+- İnternet engelleme: VPN tüneli yeniden kurulurken eski okuyucunun dosya tanıtıcısına dokunması önlendi.
+- Konumu silip paylaş ekranı telefon döndürülünce takılı kalmıyor.
+
 ## 6.1.1 (hata düzeltmeleri)
 - Fotoğraf kasası: "Orijinalleri sil" artık yalnızca galerideki fotoğrafları siler. Önceden bulut sürücüden (ör. Google Drive) seçilen bir dosya da silinebiliyordu.
 - Fotoğraf kasası: küçük resimler sayfa sayfa (60'ar) yükleniyor; yüzlerce fotoğraflık kasada bellek yetmeyip uygulamanın kapanması önlendi.

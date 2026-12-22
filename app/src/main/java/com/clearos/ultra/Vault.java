@@ -54,7 +54,7 @@ public final class Vault {
     }
 
     public static File dir(Context c){File d=new File(c.getFilesDir(),"vault");if(!d.isDirectory())d.mkdirs();return d;}
-    public static int count(Context c){String[] n=dir(c).list((d,f)->f.endsWith(".thumb"));return n==null?0:n.length;}
+    public static int count(Context c){String[] n=dir(c).list((d,f)->f.endsWith(".data"));return n==null?0:n.length;}
 
     private static SecretKey key() throws Exception {
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
@@ -141,20 +141,41 @@ public final class Vault {
         return 0;
     }
 
+    /** Items whose index (.thumb) could not be read during the last list(); their photos are shown as "kurtarılan". */
+    public static volatile int damaged;
     public static List<Item> list(Context c) throws Exception {
         List<Item> out=new ArrayList<>();
-        File[] files=dir(c).listFiles((d,f)->f.endsWith(".thumb"));
+        File[] files=dir(c).listFiles((d,f)->f.endsWith(".thumb")||f.endsWith(".data"));
         if(files==null)return out;
+        java.util.Set<String> seen=new java.util.HashSet<>();int bad=0;
         for(File f:files){
+            if(!f.getName().endsWith(".thumb"))continue;
             Item it=new Item();it.id=f.getName().substring(0,f.getName().length()-6);
-            byte[] meta=decrypt(read(f));
-            try(DataInputStream in=new DataInputStream(new ByteArrayInputStream(meta))){
-                it.name=in.readUTF();it.mime=in.readUTF();it.taken=in.readLong();it.size=in.readLong();it.added=in.readLong();
-                int n=in.readInt();if(n<0||n>4*1024*1024)throw new IOException("Kasa dosyası bozuk");
-                byte[] t=new byte[n];in.readFully(t);it.thumbJpeg=t;
+            if(!new File(dir(c),it.id+".data").isFile())continue; // index without photo: nothing to show
+            try{
+                byte[] meta=decrypt(read(f));
+                try(DataInputStream in=new DataInputStream(new ByteArrayInputStream(meta))){
+                    it.name=in.readUTF();it.mime=in.readUTF();it.taken=in.readLong();it.size=in.readLong();it.added=in.readLong();
+                    int n=in.readInt();if(n<0||n>4*1024*1024)throw new IOException("Kasa dosyası bozuk");
+                    byte[] t=new byte[n];in.readFully(t);it.thumbJpeg=t;
+                }
+            }catch(java.security.GeneralSecurityException|IOException e){
+                if(e instanceof android.security.keystore.UserNotAuthenticatedException
+                        ||e instanceof android.security.keystore.KeyPermanentlyInvalidatedException)throw e;
+                bad++;continue; // the photo itself is picked up below as a recovered item
             }
+            seen.add(it.id);out.add(it);
+        }
+        // Photos without a readable index (interrupted add, damaged index): still listed so they can be restored.
+        for(File f:files){
+            if(!f.getName().endsWith(".data"))continue;
+            String id=f.getName().substring(0,f.getName().length()-5);
+            if(seen.contains(id))continue;
+            Item it=new Item();it.id=id;it.name="kurtarilan_"+id.substring(0,Math.min(8,id.length()))+".jpg";
+            it.mime=null;it.size=Math.max(0,f.length()-33);it.added=f.lastModified(); // real type is sniffed on restore
             out.add(it);
         }
+        damaged=bad;
         out.sort((a,b)->Long.compare(Math.max(b.taken,b.added),Math.max(a.taken,a.added)));
         return out;
     }
@@ -163,10 +184,16 @@ public final class Vault {
     /** Writes the original bytes back to Pictures/ClearOS Kasa, then removes it from the vault. */
     public static Uri restore(Context c,Item it) throws Exception {
         byte[] data=data(c,it.id);
+        String mime=it.mime;
+        if(mime==null||!mime.startsWith("image/")){
+            BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+            BitmapFactory.decodeByteArray(data,0,data.length,o);
+            mime=o.outMimeType!=null?o.outMimeType:"image/jpeg";
+        }
         ContentResolver r=c.getContentResolver();
         ContentValues v=new ContentValues();
         v.put(MediaStore.Images.Media.DISPLAY_NAME,it.name);
-        v.put(MediaStore.Images.Media.MIME_TYPE,it.mime);
+        v.put(MediaStore.Images.Media.MIME_TYPE,mime);
         v.put(MediaStore.Images.Media.RELATIVE_PATH,Environment.DIRECTORY_PICTURES+"/ClearOS Kasa");
         if(it.taken>0)v.put(MediaStore.Images.Media.DATE_TAKEN,it.taken);
         v.put(MediaStore.Images.Media.IS_PENDING,1);
@@ -174,8 +201,9 @@ public final class Vault {
         if(uri==null)throw new IOException("Galeriye yazılamadı");
         try(OutputStream o=r.openOutputStream(uri)){if(o==null)throw new IOException("Galeriye yazılamadı");o.write(data);}
         catch(Exception e){r.delete(uri,null,null);throw e;}
-        ContentValues done=new ContentValues();done.put(MediaStore.Images.Media.IS_PENDING,0);r.update(uri,done,null,null);
-        delete(c,it.id);
+        ContentValues done=new ContentValues();done.put(MediaStore.Images.Media.IS_PENDING,0);
+        if(r.update(uri,done,null,null)<1){r.delete(uri,null,null);throw new IOException("Galeriye kaydedilemedi");}
+        delete(c,it.id); // only after the gallery copy is complete and visible
         return uri;
     }
     public static void delete(Context c,String id){

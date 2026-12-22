@@ -29,7 +29,8 @@
         <activity android:name=".PermissionUsageActivity" android:exported="false" />
         <activity android:name=".ApkCheckActivity" android:exported="false" />
         <activity android:name=".StripShareActivity" android:exported="true" android:label="Konumu silip paylaş"
-            android:icon="@drawable/ic_clearos_launcher" android:excludeFromRecents="true" android:taskAffinity="">
+            android:icon="@drawable/ic_clearos_launcher" android:excludeFromRecents="true" android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
