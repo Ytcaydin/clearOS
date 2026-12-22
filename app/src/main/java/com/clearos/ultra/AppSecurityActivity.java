@@ -319,6 +319,7 @@ public final class AppSecurityActivity extends Activity {
                                 +"kalır; yalnızca engellediğin uygulamaların trafiği ona girer ve atılır. Başka bir VPN "
                                 +"kullanıyorsan ikisi aynı anda çalışamaz.")
                         .setNegativeButton("Vazgeç",(d,w)->{Firewall.setBlocked(this,pkg,false);render();})
+                        .setOnCancelListener(d->{Firewall.setBlocked(this,pkg,false);render();})
                         .setPositiveButton("Devam",(d,w)->{
                             Intent p;try{p=VpnService.prepare(this);}catch(Exception e){p=null;}
                             if(p!=null)try{startActivityForResult(p,REQ_VPN);}catch(Exception e){message("Açılamadı",e.toString());}

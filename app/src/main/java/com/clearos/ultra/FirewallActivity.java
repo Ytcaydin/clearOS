@@ -85,19 +85,21 @@ public final class FirewallActivity extends Activity {
         content.removeAllViews();
         Set<String> blocked=Firewall.blocked(this);
         // Drop packages that are no longer installed.
-        Set<String> present=new java.util.HashSet<>();for(Row r:apps)present.add(r.pkg);
-        if(blocked.retainAll(present))Firewall.setBlocked(this,blocked);
+        // Ask Android, not the loaded list: that list can be older than a block made on another screen.
+        if(blocked.removeIf(p->!installed(p)))Firewall.setBlocked(this,blocked);
         boolean on=Firewall.enabled(this),running=FirewallService.isRunning();
 
         add(ModernUi.label(this,on?"Açık":"Kapalı",10,ModernUi.MUTED),0);
         add(ModernUi.figure(this,String.valueOf(blocked.size()),40,on&&!blocked.isEmpty()?ModernUi.ACCENT_TEXT:ModernUi.TEXT),4);
         add(ModernUi.muted(this,blocked.size()+" uygulamanın interneti "+(on&&running?"kesik":on?"kesilecek":"engelleme açılınca kesilir"),13),4);
 
+        boolean stopped=on&&!running&&!blocked.isEmpty();
+        if(stopped){Button restart=ModernUi.button(this,"Yeniden başlat",true);restart.setOnClickListener(v->turnOn());add(restart,16);}
         Button master=on?ModernUi.button(this,"Engellemeyi kapat",false):ModernUi.button(this,"Engellemeyi aç",true);
         master.setOnClickListener(v->{if(on){Firewall.setEnabled(this,false);Firewall.apply(this);render();}else turnOn();});
-        add(master,16);
-        if(on&&!blocked.isEmpty()&&!running)add(ModernUi.muted(this,"VPN çalışmıyor. Başka bir VPN açık olabilir; "
-                +"\"Engellemeyi aç\" ile yeniden başlat.",11),8);
+        add(master,stopped?8:16);
+        if(stopped)add(ModernUi.muted(this,"VPN çalışmıyor. Başka bir VPN açık olabilir; "
+                +"onu kapatıp \"Yeniden başlat\"a dokun.",11),8);
         add(ModernUi.muted(this,"Telefon yeniden başladığında da çalışması için: Ayarlar › Ağ › VPN › ClearOS Ultra › "
                 +"\"Her zaman açık VPN\". Başka bir VPN kullanıyorsan ikisi aynı anda çalışamaz.",11),10);
         add(ModernUi.actionCard(this,"◍","VPN ayarları","Her zaman açık VPN'i buradan aç",
@@ -119,6 +121,9 @@ public final class FirewallActivity extends Activity {
         add(sys,6);
         list=ModernUi.column(this);add(list,6);
         fill();
+    }
+    private boolean installed(String pkg){
+        try{getPackageManager().getApplicationInfo(pkg,0);return true;}catch(PackageManager.NameNotFoundException e){return false;}
     }
     private void fill(){
         if(list==null)return;
@@ -157,6 +162,7 @@ public final class FirewallActivity extends Activity {
                 new AlertDialog.Builder(this).setTitle("Sistem uygulaması").setMessage(r.name+" bir sistem uygulaması. "
                         +"İnternetini kesmek güncellemeleri, bildirimleri veya bazı telefon özelliklerini bozabilir.")
                         .setNegativeButton("Vazgeç",(d2,w)->check.setChecked(false))
+                        .setOnCancelListener(d2->check.setChecked(false))
                         .setPositiveButton("Yine de engelle",(d2,w)->change(r,true)).show();
                 return;
             }

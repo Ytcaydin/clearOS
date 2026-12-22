@@ -1,5 +1,12 @@
 # Sürüm Geçmişi
 
+## 6.1.1
+- Ana sayfadaki "Önbelleği temizle" Ultra Mod ekranını açıyor ama temizliği başlatmıyordu; artık başlatıyor.
+- İnternet engelleme: başka bir ekrandan yeni engellenen uygulama, bu ekrana dönünce listeden kendiliğinden düşebiliyordu.
+- İnternet engelleme: VPN durduysa "Yeniden başlat" düğmesi görünür (önceden metin var, düğme yoktu). İzin penceresi geri tuşuyla kapatılırsa uygulama işaretli kalmaz.
+- Karantina: "Tümünü seç" sonrası seçili dosya sayısı ve boyutu artık güncelleniyor.
+- Karantinadan geri yüklemede özgün klasör silinmişse yeniden oluşturulur.
+
 ## 6.1.0
 - Kasa yedeği: fotoğraf kasası senin belirlediğin parolayla şifrelenmiş tek bir dosyaya yedeklenir (PBKDF2 + AES-256-GCM). ClearOS silinse ya da telefon değişse de "Yedekten yükle" ile geri gelir; aynı fotoğraflar iki kez eklenmez.
 - İzin kullanım geçmişi (Ultra Mod): son 24 saatte veya 7 günde mikrofonu, kamerayı, konumu, panoyu, kişileri, SMS ve arama kayıtlarını hangi uygulamanın ne zaman kullandığı; gece 00:00–06:00 erişimleri kırmızı.

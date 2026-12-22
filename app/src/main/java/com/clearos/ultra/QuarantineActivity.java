@@ -68,7 +68,7 @@ public final class QuarantineActivity extends Activity {
         delete=ModernUi.button(this,"Kalıcı sil",true);
         p=new LinearLayout.LayoutParams(0,-1,1);p.leftMargin=ModernUi.dp(this,7);actions.addView(delete,p);
         select.setOnClickListener(v->{if(checked.containsAll(ids(visible)))checked.clear();
-            else for(TrashStore.Entry e:visible)checked.add(e.id);updateButtons();((BaseAdapter)list.getAdapter()).notifyDataSetChanged();});
+            else for(TrashStore.Entry e:visible)checked.add(e.id);applyFilter();});
         restore.setOnClickListener(v->confirmRestore());delete.setOnClickListener(v->confirmDelete());updateButtons();
     }
     private Set<String> ids(List<TrashStore.Entry> values){Set<String> out=new HashSet<>();for(TrashStore.Entry e:values)out.add(e.id);return out;}

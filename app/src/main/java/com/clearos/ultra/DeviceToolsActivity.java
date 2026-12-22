@@ -37,7 +37,8 @@ public final class DeviceToolsActivity extends Activity {
         access=new UltraAccess(this);build();
         // Opened from the home "Önbelleği temizle" shortcut: that tap is the request, so run once.
         if(state==null&&"ultra".equals(section)&&getIntent().getBooleanExtra("run_trim",false)&&access.approved())
-            root.post(this::runAdbTrim);}
+            // Not root.post: onResume rebuilds the screen before it is attached, so that task would never run.
+            getWindow().getDecorView().post(this::runAdbTrim);}
     @Override protected void onResume() {super.onResume();if(root!=null&&section.equals("ultra"))build();}
     @Override protected void onDestroy(){executor.shutdownNow();super.onDestroy();}
     private void build() {
