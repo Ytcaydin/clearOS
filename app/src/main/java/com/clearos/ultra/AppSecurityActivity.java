@@ -43,6 +43,7 @@ public final class AppSecurityActivity extends Activity {
         {"MANAGE_EXTERNAL_STORAGE","Tüm dosyalara erişim","deny"},
         {"GET_USAGE_STATS","Kullanım verilerine erişim","deny"},
         {"SCHEDULE_EXACT_ALARM","Kesin alarm kurma","deny"},
+        {"AUTO_REVOKE_PERMISSIONS_IF_UNUSED","Kullanılmazsa izinleri kaldır","ignore"},
     };
     private final ExecutorService io=Executors.newSingleThreadExecutor();
     private LinearLayout root,content;
@@ -153,7 +154,8 @@ public final class AppSecurityActivity extends Activity {
             add(ModernUi.section(this,"Özel yetkiler (Ultra Mod)","Android'in ayrıca tuttuğu yetkiler. Kapatınca uygulama o işi yapamaz."),22);
             for(String[] op:OPS){
                 String mode=ops.get(op[0]);
-                boolean general=op[0].equals("RUN_ANY_IN_BACKGROUND")||op[0].equals("READ_CLIPBOARD");
+                boolean general=op[0].equals("RUN_ANY_IN_BACKGROUND")||op[0].equals("READ_CLIPBOARD")
+                        ||op[0].equals("AUTO_REVOKE_PERMISSIONS_IF_UNUSED");
                 if(mode==null&&!general)continue;
                 boolean on=mode==null||mode.equals("allow")||mode.equals("foreground")
                         ||(general&&mode.equals("default"));
@@ -211,13 +213,11 @@ public final class AppSecurityActivity extends Activity {
 
         // ---- Other
         add(ModernUi.section(this,"Diğer",null),22);
-        add(ModernUi.actionCard(this,"◷","Kullanılmazsa izinleri kaldır","Android, uzun süre açılmayan uygulamanın izinlerini kendisi geri alsın",
-                ()->{Intent i=new Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS,Uri.parse("package:"+pkg));
-                    if(!open(i))openAppSettings();}),6);
         add(ModernUi.actionCard(this,"⛨",app.trusted?"Güvenilir işaretini kaldır":"Güvendiğim uygulama",
                 app.trusted?"Yeniden riskli sayısına ve mağaza dışı filtresine girer":"Riskli sayısına ve mağaza dışı filtresine girmesin",
                 ()->{SecurityScan.setTrusted(this,pkg,!app.trusted);app.trusted=!app.trusted;render();}),0);
-        add(ModernUi.actionCard(this,"▦","Uygulama ayarları","Android'in uygulama bilgisi ekranı",this::openAppSettings),0);
+        add(ModernUi.actionCard(this,"▦","Uygulama ayarları",ops==null?"İzinler ve \"Kullanılmıyorsa uygulama etkinliğini duraklat\" burada"
+                :"Android'in uygulama bilgisi ekranı",this::openAppSettings),6);
         if(!app.system){
             Button remove=ModernUi.dangerButton(this,"Uygulamayı kaldır");remove.setOnClickListener(v->confirmRemove());add(remove,16);
         }
@@ -232,6 +232,7 @@ public final class AppSecurityActivity extends Activity {
             case "MANAGE_EXTERNAL_STORAGE":return "Telefondaki tüm dosyaları okuyup silebilir.";
             case "GET_USAGE_STATS":return "Hangi uygulamayı ne zaman kullandığını görebilir.";
             case "SCHEDULE_EXACT_ALARM":return "Telefonu tam zamanında uyandırabilir.";
+            case "AUTO_REVOKE_PERMISSIONS_IF_UNUSED":return "Açıkken, aylarca açmadığında Android izinlerini kendisi geri alır.";
             default:return "";
         }
     }
@@ -318,7 +319,8 @@ public final class AppSecurityActivity extends Activity {
                         .setMessage("Android bir sonraki ekranda ClearOS için VPN izni isteyecek. Bu VPN telefonun içinde "
                                 +"kalır; yalnızca engellediğin uygulamaların trafiği ona girer ve atılır. Başka bir VPN "
                                 +"kullanıyorsan ikisi aynı anda çalışamaz.")
-                        .setNegativeButton("Vazgeç",(d,w)->{Firewall.setBlocked(this,pkg,false);render();})
+                        .setNegativeButton("Vazgeç",(d,w)->{Firewall.setBlocked(this,pkg,false);pendingBlock=false;render();})
+                        .setOnCancelListener(d->{Firewall.setBlocked(this,pkg,false);pendingBlock=false;render();})
                         .setPositiveButton("Devam",(d,w)->{
                             Intent p;try{p=VpnService.prepare(this);}catch(Exception e){p=null;}
                             if(p!=null)try{startActivityForResult(p,REQ_VPN);}catch(Exception e){message("Açılamadı",e.toString());}

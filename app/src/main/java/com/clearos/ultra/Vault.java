@@ -49,6 +49,8 @@ public final class Vault {
 
     public static final class Item {
         public String id,name,mime;public long taken,size,added;public Bitmap thumb;
+        /** Small JPEG; decoded only for the items on screen. */
+        public byte[] thumbJpeg;
     }
 
     public static File dir(Context c){File d=new File(c.getFilesDir(),"vault");if(!d.isDirectory())d.mkdirs();return d;}
@@ -128,7 +130,7 @@ public final class Vault {
         byte[] check=decrypt(read(dataFile));
         if(!java.util.Arrays.equals(check,data)){dataFile.delete();throw new IOException("Doğrulama başarısız");}
         writeAtomic(thumbFile,encrypt(meta.toByteArray()));
-        it.thumb=BitmapFactory.decodeByteArray(thumb,0,thumb.length);
+        it.thumbJpeg=thumb;
         return it;
     }
     private static long takenDate(Context c,Uri src){
@@ -148,7 +150,8 @@ public final class Vault {
             byte[] meta=decrypt(read(f));
             try(DataInputStream in=new DataInputStream(new ByteArrayInputStream(meta))){
                 it.name=in.readUTF();it.mime=in.readUTF();it.taken=in.readLong();it.size=in.readLong();it.added=in.readLong();
-                byte[] t=new byte[in.readInt()];in.readFully(t);it.thumb=BitmapFactory.decodeByteArray(t,0,t.length);
+                int n=in.readInt();if(n<0||n>4*1024*1024)throw new IOException("Kasa dosyası bozuk");
+                byte[] t=new byte[n];in.readFully(t);it.thumbJpeg=t;
             }
             out.add(it);
         }

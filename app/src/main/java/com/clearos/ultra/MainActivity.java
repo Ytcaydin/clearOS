@@ -56,7 +56,8 @@ public final class MainActivity extends Activity {
     private final AtomicBoolean statsRunning=new AtomicBoolean(false);
 
     @Override public void onCreate(Bundle state) {super.onCreate(state); buildShell();render();
-        try{InstallWatchService.ensure(this);}catch(Exception ignored){}}
+        try{InstallWatchService.ensure(this);}catch(Exception ignored){}
+        if(Firewall.enabled(this)&&!FirewallService.isRunning())Firewall.apply(this);}
     @Override public void onResume() {super.onResume();if(root!=null){render();refreshQuarantineStats();}}
     @Override public void onDestroy() {cancel.set(true);generation++;io.shutdownNow();stats.shutdownNow();super.onDestroy();}
 

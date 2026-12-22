@@ -99,7 +99,7 @@ public final class ApkCheckActivity extends Activity {
     private static Apk read(PackageManager pm,File f){
         Apk a=new Apk();a.file=f;a.name=f.getName();a.state=3;
         PackageInfo pi=null;
-        try{pi=pm.getPackageArchiveInfo(f.getPath(),PackageManager.GET_PERMISSIONS);}catch(Exception ignored){}
+        try{pi=pm.getPackageArchiveInfo(f.getPath(),SecurityScan.GROUP_FLAGS);}catch(Exception ignored){}
         if(pi==null||pi.applicationInfo==null)return a;
         ApplicationInfo ai=pi.applicationInfo;ai.sourceDir=f.getPath();ai.publicSourceDir=f.getPath();
         a.packageName=pi.packageName;a.version=pi.versionName;

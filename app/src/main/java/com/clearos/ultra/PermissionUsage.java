@@ -40,7 +40,7 @@ public final class PermissionUsage {
     }
 
     private static final Pattern PACKAGE=Pattern.compile("^\\s*Package:? ([A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+):?\\s*$");
-    private static final Pattern OP=Pattern.compile("^\\s*([A-Z][A-Z0-9_]+)(?: \\(.*\\))?:\\s*$");
+    private static final Pattern OP=Pattern.compile("^\\s*(?:Op: )?([A-Z][A-Z0-9_]+)(?: \\(.*\\))?:?\\s*$");
     private static final Pattern ACCESS=Pattern.compile("Access: \\[[^\\]]*\\] (\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})");
 
     /** Events at or after {@code since}, newest first, one per package+op+second. */

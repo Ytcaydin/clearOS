@@ -197,13 +197,14 @@ public final class SecurityActivity extends Activity {
     private void confirmAutoRevoke(){
         if(busy)return;
         java.util.Set<String> keep=AppInsights.protectedPackages(this);keep.addAll(SecurityScan.trusted(this));
+        keep.addAll(SecurityScan.notificationReaders(this)); // watch / fitness companions must keep running
         List<SecurityScan.AppRisk> list=new ArrayList<>();
         for(SecurityScan.AppRisk a:apps)if(!a.system&&!keep.contains(a.packageName))list.add(a);
         if(list.isEmpty())return;
         new AlertDialog.Builder(this).setTitle("Kullanılmazsa izinleri kaldır")
                 .setMessage("Android, birkaç ay açılmayan uygulamaların izinlerini kendisi geri alır ve onları uyku moduna koyar. "
                         +"Bu ayar bazı uygulamalarda kapalı geliyor.\n\n"+list.size()+" uygulamada açılacak. Klavye, ana ekran, "
-                        +"varsayılan SMS/telefon/tarayıcı, erişilebilirlik hizmetleri ve güvendiğin uygulamalar hariç tutulur.")
+                        +"varsayılan SMS/telefon/tarayıcı, erişilebilirlik hizmetleri, bildirim okuyan uygulamalar (saat, bileklik) ve güvendiğin uygulamalar hariç tutulur.")
                 .setNegativeButton("Vazgeç",null)
                 .setPositiveButton("Aç",(d,w)->runAutoRevoke(list)).show();
     }

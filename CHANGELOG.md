@@ -1,5 +1,15 @@
 # Sürüm Geçmişi
 
+## 6.1.1 (hata düzeltmeleri)
+- Fotoğraf kasası: "Orijinalleri sil" artık yalnızca galerideki fotoğrafları siler. Önceden bulut sürücüden (ör. Google Drive) seçilen bir dosya da silinebiliyordu.
+- Fotoğraf kasası: küçük resimler sayfa sayfa (60'ar) yükleniyor; yüzlerce fotoğraflık kasada bellek yetmeyip uygulamanın kapanması önlendi.
+- Kullanılmazsa izinleri kaldır (toplu): bildirim okuyan uygulamalar (saat, bileklik eşlikçileri) hariç tutuluyor; uyku moduna alınıp bağlantının kopması önlendi.
+- Uygulama güvenliği: "Kullanılmazsa izinleri kaldır" Ultra Mod ile doğrudan açılıp kapanıyor. Önceki kısayol Android'in yalnızca uygulamanın kendisine izin verdiği bir ekranı açıyordu.
+- Güncellemede yeni izin uyarısı artık sonradan eklenen erişilebilirlik hizmetini, bildirim okumayı ve cihaz yöneticisini de yakalıyor.
+- İnternet engelleme: ClearOS güncellendikten veya telefon "Her zaman açık VPN" olmadan yeniden başladıktan sonra, ClearOS açıldığında engelleme kendiliğinden geri geliyor.
+- İnternet engelleme: VPN izni penceresi geri tuşuyla kapatılınca uygulama yanlışlıkla engel listesinde kalmıyor.
+- İzin kullanım geçmişi: bazı Android sürümlerindeki "Op: KAMERA" biçimli geçmiş kayıtları da okunuyor.
+
 ## 6.1.0
 - Kasa yedeği: fotoğraf kasası senin belirlediğin parolayla şifrelenmiş tek bir dosyaya yedeklenir (PBKDF2 + AES-256-GCM). ClearOS silinse ya da telefon değişse de "Yedekten yükle" ile geri gelir; aynı fotoğraflar iki kez eklenmez.
 - İzin kullanım geçmişi (Ultra Mod): son 24 saatte veya 7 günde mikrofonu, kamerayı, konumu, panoyu, kişileri, SMS ve arama kayıtlarını hangi uygulamanın ne zaman kullandığı; gece 00:00–06:00 erişimleri kırmızı.

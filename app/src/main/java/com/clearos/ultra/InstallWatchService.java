@@ -72,13 +72,13 @@ public final class InstallWatchService extends JobService {
         List<String> fresh=new ArrayList<>();
         java.util.Map<String,java.util.Set<String>> gained=new java.util.LinkedHashMap<>();
         SharedPreferences snap=c.getSharedPreferences("perm_snapshot",0);
-        boolean seeded=snap.getBoolean("_seeded",false);
+        boolean seeded=snap.getBoolean("_seeded2",false); // v2: also services and receivers
         if(!seeded){seedSnapshot(c);seeded=true;}
         if(changed!=null){
             SharedPreferences.Editor se=snap.edit();
             for(String pkg:changed.getPackageNames()){
                 if(pkg.equals(c.getPackageName()))continue;
-                try{PackageInfo pi=pm.getPackageInfo(pkg,PackageManager.GET_PERMISSIONS);
+                try{PackageInfo pi=pm.getPackageInfo(pkg,SecurityScan.GROUP_FLAGS);
                     boolean system=pi.applicationInfo!=null&&(pi.applicationInfo.flags&android.content.pm.ApplicationInfo.FLAG_SYSTEM)!=0;
                     java.util.Set<String> now2=SecurityScan.requestedGroups(pi);
                     String before=snap.getString(pkg,null);
@@ -104,11 +104,11 @@ public final class InstallWatchService extends JobService {
     @SuppressWarnings("deprecation")
     static void seedSnapshot(Context c){
         SharedPreferences.Editor se=c.getSharedPreferences("perm_snapshot",0).edit();
-        for(PackageInfo pi:c.getPackageManager().getInstalledPackages(PackageManager.GET_PERMISSIONS)){
+        for(PackageInfo pi:c.getPackageManager().getInstalledPackages(SecurityScan.GROUP_FLAGS)){
             if(pi.applicationInfo==null||(pi.applicationInfo.flags&android.content.pm.ApplicationInfo.FLAG_SYSTEM)!=0)continue;
             se.putString(pi.packageName,String.join(",",SecurityScan.requestedGroups(pi)));
         }
-        se.putBoolean("_seeded",true).apply();
+        se.putBoolean("_seeded2",true).apply();
     }
 
     private static void reportUpdate(Context c,String pkg,java.util.Set<String> added){

@@ -41,6 +41,18 @@ public final class VaultActivity extends Activity {
     private LinearLayout content;
     private boolean unlocked,stayUnlocked,busy;
     private List<Vault.Item> items=new ArrayList<>();
+    private static final int PAGE=60;
+    private int shownCount=PAGE;
+    /** Decoded thumbnails, capped at ~24 MB; emptied whenever the vault locks. */
+    private final android.util.LruCache<String,Bitmap> thumbs=new android.util.LruCache<String,Bitmap>(24*1024*1024){
+        @Override protected int sizeOf(String k,Bitmap b){return b.getByteCount();}
+    };
+    private Bitmap thumb(Vault.Item it){
+        Bitmap b=thumbs.get(it.id);
+        if(b==null&&it.thumbJpeg!=null){b=android.graphics.BitmapFactory.decodeByteArray(it.thumbJpeg,0,it.thumbJpeg.length);
+            if(b!=null)thumbs.put(it.id,b);}
+        return b;
+    }
     private final List<Uri> toDelete=new ArrayList<>();
 
     @Override public void onCreate(Bundle state){
@@ -57,7 +69,7 @@ public final class VaultActivity extends Activity {
     @Override protected void onResume(){super.onResume();
         if(!unlocked){lockedView();if(!busy)authenticate(this::load);}}
     @Override protected void onStop(){super.onStop();
-        if(!stayUnlocked&&!isChangingConfigurations()){unlocked=false;items=new ArrayList<>();content.removeAllViews();}}
+        if(!stayUnlocked&&!isChangingConfigurations()){unlocked=false;items=new ArrayList<>();thumbs.evictAll();shownCount=PAGE;content.removeAllViews();}}
     @Override protected void onDestroy(){io.shutdownNow();super.onDestroy();}
     private void add(View v,int top){content.addView(v,ModernUi.space(this,-1,-2,top));}
 
@@ -131,17 +143,18 @@ public final class VaultActivity extends Activity {
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);lp.leftMargin=ModernUi.dp(this,8);
         acts.addView(lock,lp);add(acts,16);
         addB.setOnClickListener(v->pick());
-        lock.setOnClickListener(v->{unlocked=false;items=new ArrayList<>();lockedView();});
+        lock.setOnClickListener(v->{unlocked=false;items=new ArrayList<>();thumbs.evictAll();shownCount=PAGE;lockedView();});
 
         int cols=3,gap=ModernUi.dp(this,6);
         int width=getResources().getDisplayMetrics().widthPixels-ModernUi.dp(this,36);
         int cell=(width-gap*(cols-1))/cols;
         LinearLayout row=null;
-        for(int i=0;i<items.size();i++){
+        int visible=Math.min(items.size(),shownCount);
+        for(int i=0;i<visible;i++){
             if(i%cols==0){row=ModernUi.row(this);add(row,i==0?18:6);}
             Vault.Item it=items.get(i);
             ImageView iv=new ImageView(this);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            if(it.thumb!=null)iv.setImageBitmap(it.thumb);
+            Bitmap tb=thumb(it);if(tb!=null)iv.setImageBitmap(tb);
             iv.setBackground(ModernUi.shape(this,ModernUi.PANEL2,6));iv.setClipToOutline(true);
             iv.setContentDescription(it.name);
             LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(cell,cell);if(i%cols!=0)p.leftMargin=gap;
@@ -154,6 +167,10 @@ public final class VaultActivity extends Activity {
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);bp.leftMargin=ModernUi.dp(this,8);
         backup.addView(imp,bp);add(backup,8);
         exp.setOnClickListener(v->startExport());imp.setOnClickListener(v->startImport());
+        if(items.size()>visible){
+            Button more=ModernUi.button(this,"Daha fazla göster ("+(items.size()-visible)+")",false);
+            more.setOnClickListener(v->{shownCount+=PAGE;render();});add(more,12);
+        }
         if(items.isEmpty())add(ModernUi.muted(this,"Kasa boş. \"Fotoğraf ekle\" ile seçtiğin fotoğraflar şifrelenip buraya taşınır; "
                 +"istersen galerideki orijinalleri sileriz.",12),18);
         else{
@@ -226,12 +243,7 @@ public final class VaultActivity extends Activity {
             List<Uri> needAsk=new ArrayList<>();int deleted=0,unknown=0;
             for(Uri d:docs){
                 Uri media=null;try{media=MediaStore.getMediaUri(this,d);}catch(Exception ignored){}
-                if(media==null){
-                    // Not in the gallery index (e.g. a file from a cloud provider): delete the document itself.
-                    try{if(android.provider.DocumentsContract.deleteDocument(getContentResolver(),d))deleted++;else unknown++;}
-                    catch(Exception e){unknown++;}
-                    continue;
-                }
+                if(media==null){unknown++;continue;} // not a gallery photo (cloud drive, other app): never delete it from here
                 try{if(getContentResolver().delete(media,null,null)>0)deleted++;else needAsk.add(media);}
                 catch(SecurityException e){needAsk.add(media);}
                 catch(Exception e){unknown++;}
@@ -247,7 +259,8 @@ public final class VaultActivity extends Activity {
                         startIntentSenderForResult(pi.getIntentSender(),REQ_DELETE,null,0,0,0);}
                     catch(Exception e){stayUnlocked=false;message("Silinemedi","Orijinaller galeride kaldı: "+e.getClass().getSimpleName());}
                 }
-                if(left>0)message("Bazı orijinaller silinemedi",left+" dosya yerinde kaldı; galeriden elle silebilirsin.");
+                if(left>0)message("Bazı orijinaller yerinde bırakıldı",left+" dosya galeride değil (ör. bulut sürücü veya başka bir uygulama) "
+                        +"ya da silinemedi. Güvenlik için bunlara dokunulmadı; istersen elle sil.");
             });
         });
     }

@@ -221,7 +221,9 @@ public final class SecurityScan {
         return r;
     }
 
-    /** Keys of the sensitive groups an app asks for in its manifest (granted or not). */
+    /** PackageManager flags that requestedGroups needs to see everything it checks. */
+    public static final int GROUP_FLAGS=PackageManager.GET_PERMISSIONS|PackageManager.GET_SERVICES|PackageManager.GET_RECEIVERS;
+    /** Keys of the sensitive groups an app asks for in its manifest (granted or not). Read with GROUP_FLAGS. */
     public static Set<String> requestedGroups(PackageInfo pi){
         Set<String> out=new java.util.TreeSet<>();
         if(pi==null||pi.requestedPermissions==null)return out;
@@ -230,13 +232,19 @@ public final class SecurityScan {
         if(asked.contains("android.permission.REQUEST_INSTALL_PACKAGES"))out.add("install");
         if(asked.contains(Manifest.permission.SYSTEM_ALERT_WINDOW))out.add("overlay");
         if(asked.contains("android.permission.MANAGE_EXTERNAL_STORAGE"))out.add("allfiles");
-        if(asked.contains("android.permission.BIND_ACCESSIBILITY_SERVICE"))out.add("a11y");
+        if(pi.services!=null)for(ServiceInfo s:pi.services){
+            if("android.permission.BIND_ACCESSIBILITY_SERVICE".equals(s.permission))out.add("a11y");
+            if("android.permission.BIND_NOTIFICATION_LISTENER_SERVICE".equals(s.permission))out.add("notif");
+        }
+        if(pi.receivers!=null)for(android.content.pm.ActivityInfo r:pi.receivers)
+            if("android.permission.BIND_DEVICE_ADMIN".equals(r.permission))out.add("admin");
         return out;
     }
     public static String groupLabel(String key){
         for(Group g:GROUPS)if(g.key.equals(key))return g.label;
         switch(key){case "install":return "Uygulama yükleme";case "overlay":return "Üstte gösterme";
-            case "allfiles":return "Tüm dosyalar";case "a11y":return "Erişilebilirlik";default:return key;}
+            case "allfiles":return "Tüm dosyalar";case "a11y":return "Erişilebilirlik hizmeti";
+            case "notif":return "Bildirim okuma";case "admin":return "Cihaz yöneticisi";default:return key;}
     }
 
     /** Short line for list rows. */
