@@ -56,6 +56,7 @@ public final class ApkCheckActivity extends Activity {
         setContentView(root);
         scan();
     }
+    @Override protected void onResume(){super.onResume();if(!scanned&&!busy&&Environment.isExternalStorageManager())scan();}
     @Override protected void onDestroy(){io.shutdownNow();super.onDestroy();}
     private void add(View v,int top){content.addView(v,ModernUi.space(this,-1,-2,top));}
 
@@ -63,6 +64,11 @@ public final class ApkCheckActivity extends Activity {
         if(!Environment.isExternalStorageManager()){
             content.removeAllViews();
             add(ModernUi.section(this,"Dosya erişimi gerekli","APK dosyalarını bulmak için ClearOS'un tüm dosyalara erişim izni açık olmalı."),2);
+            Button grant=ModernUi.button(this,"İzni ver",true);
+            grant.setOnClickListener(v->{try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:"+getPackageName())));}catch(Exception e){
+                try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));}catch(Exception ignored){}}});
+            add(grant,14);
             return;
         }
         busy=true;content.removeAllViews();add(ModernUi.muted(this,"Depolama taranıyor…",13),8);

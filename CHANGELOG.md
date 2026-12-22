@@ -1,5 +1,12 @@
 # Sürüm Geçmişi
 
+## 6.1.3 (üçüncü inceleme düzeltmeleri)
+- İnternet engelleme: engelleme açık ama VPN çalışmıyorsa (başka VPN açıldı, ClearOS güncellendi) "Yeniden başlat" düğmesi çıkıyor; önceden yalnızca "Engellemeyi kapat" görünüyordu.
+- İnternet engelleme: bir uygulamayı işaretlemek arama kutusunu ve klavyeyi kapatmıyor; liste yerinde güncelleniyor.
+- İnternet engelleme: sistem uygulaması uyarısı geri tuşuyla kapatılınca kutu yanlışlıkla işaretli kalmıyor.
+- İzleyici taraması: uygulama dosyaları tek kopyayla okunuyor ve çok büyük ya da bellek yetmeyen uygulamalar atlanıyor; önceden büyük bir oyunda ClearOS kapanabilirdi (arka plandaki yeni kurulum taraması dahil).
+- APK dosyaları: dosya erişimi kapalıysa "İzni ver" düğmesi çıkıyor ve izin verilince tarama kendiliğinden başlıyor.
+
 ## 6.1.2 (ikinci inceleme düzeltmeleri)
 - Fotoğraf kasası: tek bir bozuk bilgi dosyası artık bütün kasayı kilitlemiyor; diğer fotoğraflar açılır, bilgisi okunamayan fotoğraf "kurtarilan_…" adıyla listelenir ve geri yüklenebilir. Ekleme sırasında yarıda kalan fotoğraflar da görünür hale geldi.
 - Fotoğraf kasası: geri yüklemede galeri kaydı tamamlanmazsa kasadaki kopya silinmiyor (önceden fotoğraf gizli kalıp 7 gün sonra Android tarafından silinebilirdi). Dosya türü belirsizse gerçek resim türü okunarak kaydediliyor.

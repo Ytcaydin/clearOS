@@ -105,11 +105,13 @@ public final class TrackerScanner {
                 while(e.hasMoreElements()){
                     ZipEntry z=e.nextElement();String n=z.getName();
                     if(n.indexOf('/')>=0||!n.startsWith("classes")||!n.endsWith(".dex"))continue;
-                    if(z.getSize()>256L*1024*1024)continue;
+                    if(z.getSize()>64L*1024*1024)continue;
                     byte[] dex;try(InputStream in=zip.getInputStream(z)){dex=readAll(in,z.getSize());}
+                    if(dex==null)continue;
                     r.classes+=scanDex(dex,hits);
                 }
             }catch(Exception ex){r.failed=true;r.error=ex.getClass().getSimpleName();}
+            catch(OutOfMemoryError oom){r.failed=true;r.error="bellek yetmedi";}
         }
         r.found.addAll(hits);
         if(!r.failed){
@@ -119,9 +121,17 @@ public final class TrackerScanner {
         }
         return r;
     }
-    private static byte[] readAll(InputStream in,long hint) throws java.io.IOException {
-        ByteArrayOutputStream out=new ByteArrayOutputStream(hint>0?(int)hint:1<<20);
-        byte[] b=new byte[1<<16];int n;while((n=in.read(b))>0)out.write(b,0,n);return out.toByteArray();
+    /** Reads straight into an array of the known size (no second copy); null if larger than 64 MB. */
+    private static byte[] readAll(InputStream in,long size) throws java.io.IOException {
+        if(size>0){
+            byte[] d=new byte[(int)size];int off=0,n;
+            while(off<d.length&&(n=in.read(d,off,d.length-off))>0)off+=n;
+            return off==d.length?d:java.util.Arrays.copyOf(d,off);
+        }
+        ByteArrayOutputStream out=new ByteArrayOutputStream(1<<20);
+        byte[] b=new byte[1<<16];int n;
+        while((n=in.read(b))>0){out.write(b,0,n);if(out.size()>64*1024*1024)return null;}
+        return out.toByteArray();
     }
     private static int u32(byte[] d,int o){return (d[o]&0xff)|(d[o+1]&0xff)<<8|(d[o+2]&0xff)<<16|(d[o+3]&0xff)<<24;}
 
