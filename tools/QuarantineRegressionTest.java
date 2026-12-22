@@ -42,6 +42,14 @@ public final class QuarantineRegressionTest {
         expect(vault.restore(a) && source.isFile(),"restore across selected vault");
         expect(vault.purge(b) && !sourceSd.exists(),"purge on selected vault");
         expect(vault.list().isEmpty(),"no active entries remain");
+        // The original folder was removed after quarantining: restore must recreate it.
+        File lost=new File(internal,"Download/eski/old3.apk");
+        expect(lost.getParentFile().mkdirs(),"nested dir");
+        Files.write(lost.toPath(),new byte[]{7,8});
+        lost.setLastModified(System.currentTimeMillis()-11L*86400000);
+        TrashStore.Entry l=vault.move(find(internal,lost));
+        expect(lost.getParentFile().delete(),"empty folder cleaned");
+        expect(vault.restore(l) && lost.isFile() && lost.length()==2,"restore recreates the missing folder");
         ExcludedPaths onlyDCIM=new ExcludedPaths(true,false,false);
         expect(onlyDCIM.excludes(new File(internal,"DCIM/Camera/pic.jpg")),"dcim excluded");
         expect(!onlyDCIM.excludes(new File(internal,"Download/ok.jpg")),"other folders remain");

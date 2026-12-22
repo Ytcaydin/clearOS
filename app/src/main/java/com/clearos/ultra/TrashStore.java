@@ -148,11 +148,25 @@ public final class TrashStore {
         }
         return restored;
     }
+    /**
+     * The original folder may be gone (e.g. it became empty and was cleaned as an empty folder).
+     * Recreate it, otherwise the file could only be purged. Only inside this volume, never through
+     * a symlink and never in a protected location.
+     */
+    private boolean ensureFolder(File folder) {
+        if (folder==null) return false;
+        if (folder.isDirectory()) return true;
+        try {
+            if (folder.exists() || Files.isSymbolicLink(folder.toPath())) return false;
+            String volume=base.getParentFile().getCanonicalPath(), target=folder.getCanonicalPath();
+            if (!target.startsWith(volume+File.separator) || SafeScanner.forbidden(target)) return false;
+            return new File(target).mkdirs() && folder.isDirectory();
+        } catch (IOException | SecurityException problem) { return false; }
+    }
     private boolean restoreVerified(Entry e) {
         if (e.original.exists() || !e.payload.isFile()) return false;
         File folder=e.original.getParentFile();
-        // Don't recreate unknown directories; only restore to the original existing parent.
-        if (folder==null || !folder.isDirectory()) return false;
+        if (!ensureFolder(folder)) return false;
         try { Files.move(e.payload.toPath(),e.original.toPath()); }
         catch (IOException | SecurityException problem) { return false; }
         new File(index,e.id+".properties").delete();
@@ -166,7 +180,7 @@ public final class TrashStore {
     private File restoreWithNewNameVerified(Entry e) {
         if (!e.payload.isFile() || e.payload.length()!=e.size) return null;
         File folder=e.original.getParentFile();
-        if(folder==null || !folder.isDirectory() || Files.isSymbolicLink(folder.toPath())) return null;
+        if(!ensureFolder(folder) || Files.isSymbolicLink(folder.toPath())) return null;
         String name=e.original.getName();
         int dot=name.lastIndexOf('.');
         String stem=(dot>0?name.substring(0,dot):name);
