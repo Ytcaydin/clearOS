@@ -87,7 +87,7 @@ public final class MainActivity extends Activity {
         LinearLayout header=ModernUi.column(this);
         header.setPadding(ModernUi.dp(this,22),ModernUi.dp(this,20),ModernUi.dp(this,22),ModernUi.dp(this,16));
         title=ModernUi.pageTitle(this,"ClearOS");header.addView(title);
-        header.addView(ModernUi.label(this,"V6.1 · Çevrimdışı · Temizlik ve güvenlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
+        header.addView(ModernUi.label(this,"V6.2 · Çevrimdışı · Temizlik ve güvenlik",10,ModernUi.FAINT),ModernUi.space(this,-1,-2,8));
         root.addView(header);
         scroll=new ScrollView(this);scroll.setFillViewport(false);scroll.setClipToPadding(false);
         content=ModernUi.column(this);content.setPadding(ModernUi.dp(this,18),0,ModernUi.dp(this,18),ModernUi.dp(this,24));
@@ -525,6 +525,7 @@ public final class MainActivity extends Activity {
                 AlertDialog.Builder done=new AlertDialog.Builder(this).setTitle(permanent?"Silme tamamlandı":"Karantina işlemi tamamlandı")
                         .setMessage(message+(failure.isEmpty()?"":"\n\n"+String.join("\n",failure)))
                         .setNegativeButton("Kapat",null);
+                if(isFinishing()||isDestroyed())return;
                 if(!permanent||success>gone)done.setPositiveButton("Karantinayı aç",(x,y)->startActivity(new Intent(this,QuarantineActivity.class)));
                 done.show();
             });
@@ -644,6 +645,9 @@ public final class MainActivity extends Activity {
         add(ModernUi.actionCard(this,"≡","İşlem günlüğü","Başarılı ve başarısız temizlik işlemleri",
                 ()->startActivity(new Intent(this,ActionLogActivity.class))),9);
     }
-    private void dialog(String title,String message){new AlertDialog.Builder(this).setTitle(title).setMessage(message)
+    private void dialog(String title,String message){
+        // Results can arrive after the screen was closed or rotated; a dialog there would crash.
+        if(isFinishing()||isDestroyed())return;
+        new AlertDialog.Builder(this).setTitle(title).setMessage(message)
             .setPositiveButton("Tamam",null).show();}
 }

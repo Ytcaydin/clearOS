@@ -54,7 +54,9 @@ public final class QuarantineActivity extends Activity {
         sorted.setOnClickListener(v->{sortLargest=!sortLargest;sorted.setText(sortLargest?"Tarihe göre sırala":"Boyuta göre sırala");applyFilter();});
         Button large=ModernUi.button(this,"Büyük dosyalar",false);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-1,1);lp.leftMargin=ModernUi.dp(this,8);
-        toolbar.addView(large,lp);large.setOnClickListener(v->{filterLarge=!filterLarge;large.setText(filterLarge?"Tüm dosyalar":"Büyük dosyalar");applyFilter();});
+        toolbar.addView(large,lp);large.setOnClickListener(v->{filterLarge=!filterLarge;large.setText(filterLarge?"Tüm dosyalar":"Büyük dosyalar");applyFilter();
+            // Rows hidden by the filter must not stay selected: "Kalıcı sil" would delete them unseen.
+            if(filterLarge&&checked.retainAll(ids(visible)))applyFilter();});
         progress=ModernUi.muted(this,"Yükleniyor…",12);root.addView(progress,ModernUi.space(this,-1,-2,12));
         opBar=ModernUi.progress(this,0);opBar.setVisibility(View.GONE);
         root.addView(opBar,ModernUi.space(this,-1,7,7));

@@ -145,6 +145,7 @@ public final class DeviceToolsActivity extends Activity {
                 appSnapshot=apps;appPage=0;showAppPage();});
         });
     }
+    private void scrollTop(){if(content.getParent() instanceof ScrollView)((ScrollView)content.getParent()).scrollTo(0,0);}
     private void showAppPage(){
         if(appSnapshot==null)return;
         content.removeAllViews();
@@ -168,8 +169,8 @@ public final class DeviceToolsActivity extends Activity {
         LinearLayout.LayoutParams right=new LinearLayout.LayoutParams(0,ModernUi.dp(this,47),1);
         right.leftMargin=ModernUi.dp(this,8);nav.addView(next,right);
         prev.setEnabled(appPage>0);next.setEnabled(end<appSnapshot.size());
-        prev.setOnClickListener(v->{appPage--;showAppPage();});
-        next.setOnClickListener(v->{appPage++;showAppPage();});
+        prev.setOnClickListener(v->{appPage--;showAppPage();scrollTop();});
+        next.setOnClickListener(v->{appPage++;showAppPage();scrollTop();});
         add(nav,16);
     }
     private void showApp(AppInsights.App app){

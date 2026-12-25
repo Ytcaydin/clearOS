@@ -1,4 +1,4 @@
-# ClearOS Ultra 6.1.1
+# ClearOS Ultra 6.2.0
 
 Kişisel, çevrimdışı Android depolama yönetimi ve güvenlik uygulaması. APK her push'ta GitHub Actions ile derlenir (**Actions → son çalıştırma → Artifacts → ClearOS-debug-apk**). Sürüm notları: `CHANGELOG.md`.
 

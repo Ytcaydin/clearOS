@@ -113,6 +113,8 @@ public final class VaultActivity extends Activity {
     }
 
     private void load(){
+        // A job that ends after the vault locked itself must not leave "Kasa açılıyor…" on screen.
+        if(!unlocked){lockedView();return;}
         content.removeAllViews();add(ModernUi.muted(this,"Kasa açılıyor…",13),8);
         @SuppressWarnings("unchecked") List<Vault.Item>[] box=new List[1];
         guarded(()->{Vault.prepare();box[0]=Vault.list(this);},()->{if(box[0]!=null)items=box[0];render();});

@@ -1,5 +1,13 @@
 # Sürüm Geçmişi
 
+## 6.2.0
+- Geride kalanlar: Resimler, Belgeler, DCIM gibi ortak klasörlerin içinde yalnızca adı uygulamaya benzeyen klasörler artık ayrı gösterilir ve işaretsiz gelir; kendi fotoğrafların yanlışlıkla silinmez.
+- Karantina: "Büyük dosyalar" süzgeci açılınca listede görünmeyen dosyalar seçili kalmaz ("Kalıcı sil" onları da siliyordu).
+- Fotoğraf dedektifi: küçük resimler arka planda yüklenir; liste açılırken ve seçim yaparken ekran donmaz, yan çekilmiş fotoğraflar düz görünür.
+- Sıkıştırma, taşıma veya silme sürerken ekran kapatılırsa uygulama artık çökmez.
+- Sayfa değiştirince liste en baştan başlar; sıkıştırma bitince "işleniyor" yazısı kalkar.
+- Geride kalanlar penceresi geri tuşuyla kapatılınca liste yenilenir. Kasa kilitlendikten sonra "Kasa açılıyor…" yazısında takılmaz.
+
 ## 6.1.1
 - Ana sayfadaki "Önbelleği temizle" Ultra Mod ekranını açıyor ama temizliği başlatmıyordu; artık başlatıyor.
 - İnternet engelleme: başka bir ekrandan yeni engellenen uygulama, bu ekrana dönünce listeden kendiliğinden düşebiliyordu.

@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Bundle;
@@ -57,7 +56,13 @@ public final class MediaReviewActivity extends Activity {
     }
     private void add(android.view.View view,int top){items.addView(view,ModernUi.space(this,-1,-2,top));}
     private void info(String message){add(ModernUi.muted(this,message,12),8);}
-    private void message(String title,String text){new AlertDialog.Builder(this).setTitle(title).setMessage(text).setPositiveButton("Tamam",null).show();}
+    private void message(String title,String text){
+        // The work may outlive the screen (rotation, back): a dialog on a closed screen crashes the app.
+        if(isFinishing()||isDestroyed())return;
+        new AlertDialog.Builder(this).setTitle(title).setMessage(text).setPositiveButton("Tamam",null).show();}
+    /** Page change: start reading from the first row, not from the bottom of the previous page. */
+    private void scrollTop(){if(items!=null&&items.getParent() instanceof ScrollView)((ScrollView)items.getParent()).scrollTo(0,0);}
+    private void removeView(android.view.View v){if(v.getParent()==items)items.removeView(v);}
     private void compression(){
         add(ModernUi.section(this,"Orijinaller korunur","Sıkıştırma sonucunda daha küçük bir kopya varsa kaydedilir."),2);
         add(ModernUi.actionCard(this,"▣","Fotoğraf sıkıştır","JPEG kalite 82 · en fazla 2560 piksel",
@@ -76,15 +81,15 @@ public final class MediaReviewActivity extends Activity {
                 .setMessage("Orijinal dosya korunur. Yeni çıktı ayrı bir dosya olarak kaydedilir.")
                 .setNegativeButton("İptal",null).setPositiveButton("Başlat",(d,w)->{
                     if(code==CHOOSE_PHOTO){
-                        add(ModernUi.badge(this,"Fotoğraf işleniyor…",ModernUi.AMBER),12);
+                        TextView working=ModernUi.badge(this,"Fotoğraf işleniyor…",ModernUi.AMBER);add(working,12);
                         io.execute(()->{String text;
                             try{text=MediaCompressor.compressPhoto(this,file);}catch(Exception e){text=e.toString();}
-                            String output=text;runOnUiThread(()->{ActionLog.add(this,"Fotoğraf sıkıştırma",output);message("Sonuç",output);});});
+                            String output=text;runOnUiThread(()->{ActionLog.add(this,"Fotoğraf sıkıştırma",output);removeView(working);message("Sonuç",output);});});
                     }else if(code==CHOOSE_VIDEO){
-                        add(ModernUi.badge(this,"Video dönüştürülüyor…",ModernUi.AMBER),12);
+                        TextView working=ModernUi.badge(this,"Video dönüştürülüyor…",ModernUi.AMBER);add(working,12);
                         MediaCompressor.compressVideo(this,file,new MediaCompressor.Listener(){
-                            public void success(String result){ActionLog.add(MediaReviewActivity.this,"Video sıkıştırma",result);message("Video hazır",result);}
-                            public void error(String error){ActionLog.add(MediaReviewActivity.this,"Video sıkıştırma hatası",error);message("Video dönüştürülemedi",error);}
+                            public void success(String result){ActionLog.add(MediaReviewActivity.this,"Video sıkıştırma",result);removeView(working);message("Video hazır",result);}
+                            public void error(String error){ActionLog.add(MediaReviewActivity.this,"Video sıkıştırma hatası",error);removeView(working);message("Video dönüştürülemedi",error);}
                         });
                     }
                 }).show();
@@ -179,8 +184,8 @@ public final class MediaReviewActivity extends Activity {
             LinearLayout.LayoutParams gap=new LinearLayout.LayoutParams(0,ModernUi.dp(this,45),1);
             gap.leftMargin=ModernUi.dp(this,8);pages.addView(next,gap);
             previous.setEnabled(photoPage>0);next.setEnabled(end<photoResults.candidates.size());
-            previous.setOnClickListener(v->{photoPage--;drawPhotoResults();});
-            next.setOnClickListener(v->{photoPage++;drawPhotoResults();});
+            previous.setOnClickListener(v->{photoPage--;drawPhotoResults();scrollTop();});
+            next.setOnClickListener(v->{photoPage++;drawPhotoResults();scrollTop();});
             add(pages,12);
         }
     }
@@ -231,18 +236,10 @@ public final class MediaReviewActivity extends Activity {
             });
         });
     }
-    private Bitmap thumb(File f,int max){
-        try {BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
-            BitmapFactory.decodeFile(f.getAbsolutePath(),o);o.inJustDecodeBounds=false;
-            o.inPreferredConfig=Bitmap.Config.RGB_565;
-            o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>max)o.inSampleSize*=2;
-            return BitmapFactory.decodeFile(f.getAbsolutePath(),o);
-        }catch(Exception|OutOfMemoryError e){return null;}
-    }
     /** Group header: the photo that stays. */
     private void renderKeep(File keep,int top){
         LinearLayout row=ModernUi.row(this);row.setPadding(ModernUi.dp(this,2),0,0,ModernUi.dp(this,2));
-        ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);img.setImageBitmap(thumb(keep,120));
+        ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);loadThumb(img,keep,false);
         img.setContentDescription("Korunacak fotoğraf: "+keep.getName()+". Açmak için dokun.");
         img.setOnClickListener(v->ModernUi.openFile(this,keep));
         row.addView(img,new LinearLayout.LayoutParams(ModernUi.dp(this,40),ModernUi.dp(this,40)));
@@ -259,12 +256,7 @@ public final class MediaReviewActivity extends Activity {
         LinearLayout row=ModernUi.row(this);row.setBackground(ModernUi.outlined(this,ModernUi.PANEL,16));
         row.setPadding(ModernUi.dp(this,9),ModernUi.dp(this,9),ModernUi.dp(this,9),ModernUi.dp(this,9));
         ImageView preview=new ImageView(this);preview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        try {BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
-            BitmapFactory.decodeFile(c.file.getAbsolutePath(),o);o.inJustDecodeBounds=false;
-            o.inPreferredConfig=Bitmap.Config.RGB_565;
-            o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>180)o.inSampleSize*=2;
-            Bitmap img=BitmapFactory.decodeFile(c.file.getAbsolutePath(),o);preview.setImageBitmap(img);
-        }catch(Exception|OutOfMemoryError ignored) { }
+        loadThumb(preview,c.file,false);
         row.addView(preview,new LinearLayout.LayoutParams(ModernUi.dp(this,64),ModernUi.dp(this,64)));
         LinearLayout labels=ModernUi.column(this);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
         p.leftMargin=ModernUi.dp(this,12);row.addView(labels,p);
@@ -396,7 +388,7 @@ public final class MediaReviewActivity extends Activity {
             LinearLayout.LayoutParams r=new LinearLayout.LayoutParams(0,ModernUi.dp(this,48),1);r.leftMargin=ModernUi.dp(this,8);
             nav.addView(next,r);add(nav,14);
             prev.setEnabled(msgPage>0);next.setEnabled(msgPage<pages-1);
-            prev.setOnClickListener(v->{msgPage--;drawMessenger();});next.setOnClickListener(v->{msgPage++;drawMessenger();});
+            prev.setOnClickListener(v->{msgPage--;drawMessenger();scrollTop();});next.setOnClickListener(v->{msgPage++;drawMessenger();scrollTop();});
             info("Sayfa "+(msgPage+1)+" / "+pages);
         }
         info("Küçük resme dokun: aç. Satıra dokun: seç.");
@@ -414,7 +406,7 @@ public final class MediaReviewActivity extends Activity {
         if(it.visual()){
             ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.CENTER_CROP);
             img.setBackground(ModernUi.shape(this,ModernUi.PANEL2,10));img.setClipToOutline(true);
-            img.setTag(key);loadThumb(img,it);thumb=img;
+            loadThumb(img,it.file,it.video());thumb=img;
         } else {
             String name=it.file.getName();int dot=name.lastIndexOf('.');
             String ext=dot>0&&name.length()-dot<=6?name.substring(dot+1).toUpperCase(java.util.Locale.ROOT):"DOSYA";
@@ -439,13 +431,13 @@ public final class MediaReviewActivity extends Activity {
         return row;
     }
     /** Off the UI thread; ImageDecoder-based, so animated WebP stickers and videos work too. */
-    private void loadThumb(ImageView img,MessengerInspector.Item it){
-        String key=it.file.getAbsolutePath();
+    private void loadThumb(ImageView img,File file,boolean video){
+        String key=file.getAbsolutePath();img.setTag(key);
         Bitmap cached=thumbCache.get(key);if(cached!=null){img.setImageBitmap(cached);return;}
         thumbs.execute(()->{
             Bitmap b=null;android.util.Size size=new android.util.Size(168,168);
-            try{b=it.video()?android.media.ThumbnailUtils.createVideoThumbnail(it.file,size,null)
-                    :android.media.ThumbnailUtils.createImageThumbnail(it.file,size,null);}
+            try{b=video?android.media.ThumbnailUtils.createVideoThumbnail(file,size,null)
+                    :android.media.ThumbnailUtils.createImageThumbnail(file,size,null);}
             catch(Throwable ignored){}
             if(b==null)return;
             Bitmap done=b;thumbCache.put(key,done);
